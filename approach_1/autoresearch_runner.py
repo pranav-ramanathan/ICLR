@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "autoresearch_results"
+JULIA_BIN = os.environ.get("JULIA_BIN", "/Users/pranavr/.juliaup/bin/julia")
 DEFAULT_PLAN = {
     "inner_loop": [
         {"n": 10, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
@@ -73,7 +74,7 @@ def solver_command(run_cfg: dict) -> list[str]:
     n = str(run_cfg["n"])
     if run_cfg["solver"] == "metal":
         cmd = [
-            "julia", "--project=.", "main_metal_v3.jl", n,
+            JULIA_BIN, "--project=.", "main_metal_v3.jl", n,
             "--R", str(run_cfg["R"]),
             "--batch-size", str(run_cfg.get("batch_size", 512)),
             "--max-batches", str(run_cfg.get("max_batches", 0)),
@@ -86,7 +87,7 @@ def solver_command(run_cfg: dict) -> list[str]:
             cmd += ["--init-bias-scale", str(run_cfg["init_bias_scale"])]
     else:
         cmd = [
-            "julia", "--project=.", "--threads=auto", "main_v6.jl", n,
+            JULIA_BIN, "--project=.", "--threads=auto", "main_v6.jl", n,
             "--R", str(run_cfg["R"]),
             "--T", str(run_cfg.get("T", 15.0)),
             "--outdir", "autoresearch_solutions",
