@@ -17,7 +17,7 @@ JULIA_BIN = os.environ.get("JULIA_BIN", "/Users/pranavr/.juliaup/bin/julia")
 DEFAULT_PLAN = {
     "inner_loop": [
         {"n": 10, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
-        {"n": 11, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
+        {"n": 11, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4, "repair_steps": 2, "init_bias_scale": 2.2},
         {"n": 12, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
     ],
     "promotion": [
