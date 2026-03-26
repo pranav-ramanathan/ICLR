@@ -15,14 +15,14 @@ ROOT = Path(__file__).resolve().parent
 RESULTS_DIR = ROOT / "autoresearch_results"
 DEFAULT_PLAN = {
     "inner_loop": [
-        {"n": 10, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2},
-        {"n": 11, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2},
-        {"n": 12, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2},
+        {"n": 10, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
+        {"n": 11, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
+        {"n": 12, "R": 1024, "solver": "metal", "batch_size": 512, "max_batches": 2, "repair_steps": 1},
     ],
     "promotion": [
-        {"n": 14, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4},
-        {"n": 15, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4},
-        {"n": 16, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4},
+        {"n": 14, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4, "repair_steps": 1},
+        {"n": 15, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4, "repair_steps": 1},
+        {"n": 16, "R": 2048, "solver": "metal", "batch_size": 512, "max_batches": 4, "repair_steps": 1},
     ],
 }
 
@@ -77,8 +77,13 @@ def solver_command(run_cfg: dict) -> list[str]:
             "--R", str(run_cfg["R"]),
             "--batch-size", str(run_cfg.get("batch_size", 512)),
             "--max-batches", str(run_cfg.get("max_batches", 0)),
+            "--use-policy",
             "--outdir", "autoresearch_solutions",
         ]
+        if "repair_steps" in run_cfg:
+            cmd += ["--repair-steps", str(run_cfg["repair_steps"])]
+        if "init_bias_scale" in run_cfg:
+            cmd += ["--init-bias-scale", str(run_cfg["init_bias_scale"])]
     else:
         cmd = [
             "julia", "--project=.", "--threads=auto", "main_v6.jl", n,
@@ -113,11 +118,15 @@ def main() -> int:
     ap.add_argument("--stage", choices=["inner_loop", "promotion", "all"], default="inner_loop")
     ap.add_argument("--plan", type=Path, help="Optional JSON file overriding the default experiment plan")
     ap.add_argument("--label", default=time.strftime("%Y%m%d_%H%M%S"))
+    ap.add_argument("--candidate-plan", type=Path, help="Optional JSON candidate plan for champion-vs-candidate comparison")
     args = ap.parse_args()
 
     plan = DEFAULT_PLAN
     if args.plan:
         plan = json.loads(args.plan.read_text())
+    candidate_plan = None
+    if args.candidate_plan:
+        candidate_plan = json.loads(args.candidate_plan.read_text())
 
     stages = [args.stage] if args.stage != "all" else ["inner_loop", "promotion"]
     run_root = RESULTS_DIR / args.label
@@ -126,7 +135,8 @@ def main() -> int:
     all_records = []
     for stage in stages:
         stage_records = []
-        for cfg in plan[stage]:
+        active_plan = candidate_plan if candidate_plan is not None else plan
+        for cfg in active_plan[stage]:
             cmd = solver_command(cfg)
             started = time.time()
             proc = run_cmd(cmd, ROOT)

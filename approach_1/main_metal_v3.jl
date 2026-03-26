@@ -18,6 +18,8 @@ using Printf
 using Dates
 using ArgParse
 include("logging_utils.jl")
+include("autoresearch_policy.jl")
+using .AutoResearchPolicy
 
 const MAX_STATE_DIM = 1024  # kernel private scratch limit (supports n <= 32)
 
@@ -201,6 +203,16 @@ function parse_cli_args(args)
             help = "Maximum number of batches (0 = unlimited until R)"
             arg_type = Int
             default = 0
+        "--init-bias-scale"
+            help = "Scale factor for biased beta-style initialization"
+            arg_type = Float64
+        "--repair-steps"
+            help = "Local repair swap passes after top-k thresholding"
+            arg_type = Int
+            default = 0
+        "--use-policy"
+            help = "Load per-n defaults from autoresearch_policy.jl"
+            action = :store_true
     end
 
     return parse_args(args, s)
@@ -510,11 +522,11 @@ end
 # Biased Initial Conditions (CPU, then transfer to GPU)
 # ============================================================================
 
-function generate_initial_conditions(n::Int, R::Int, seed::UInt64)
+function generate_initial_conditions(n::Int, R::Int, seed::UInt64; init_bias_scale::Float32=2.0f0)
     N = n * n
     target_density = Float32(2 * n) / Float32(N)
-    a = max(0.5f0, 2.0f0 * target_density)
-    b = max(0.5f0, 2.0f0 * (1.0f0 - target_density))
+    a = max(0.5f0, init_bias_scale * target_density)
+    b = max(0.5f0, init_bias_scale * (1.0f0 - target_density))
 
     state = Matrix{Float32}(undef, N, R)
     for traj in 1:R
@@ -527,6 +539,45 @@ function generate_initial_conditions(n::Int, R::Int, seed::UInt64)
         end
     end
     return state
+end
+
+function local_repair(x_bin::BitVector, line_offsets::Vector{Int32}, line_points::Vector{Int32}, steps::Int)
+    steps <= 0 && return x_bin
+    repaired = copy(x_bin)
+    N = length(repaired)
+    target = count(repaired)
+
+    for _ in 1:steps
+        best = repaired
+        best_viols = count_violations_lines(repaired, line_offsets, line_points)
+        best_viols == 0 && return repaired
+
+        ones_idx = findall(identity, repaired)
+        zeros_idx = findall(!, repaired)
+
+        improved = false
+        for i in ones_idx
+            repaired[i] = false
+            for j in zeros_idx
+                repaired[j] = true
+                if count(repaired) == target
+                    viols = count_violations_lines(repaired, line_offsets, line_points)
+                    if viols < best_viols
+                        best = copy(repaired)
+                        best_viols = viols
+                        improved = true
+                    end
+                end
+                repaired[j] = false
+            end
+            repaired[i] = true
+        end
+
+        repaired = best
+        !improved && break
+    end
+
+    return repaired
 end
 
 # ============================================================================
@@ -567,6 +618,8 @@ function solve_metal(
     batch_size::Int=1024,
     max_batches::Int=0,
     col_normalization::String="mean-incidence",
+    init_bias_scale::Float32=2.0f0,
+    repair_steps::Int=0,
 )
     n = cfg.n
     N = Int32(n * n)
@@ -594,6 +647,7 @@ function solve_metal(
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
     verbose && @printf("Collinearity normalization: %s\n", col_normalization)
+    verbose && @printf("Init bias scale: %.2f | Repair steps: %d\n", init_bias_scale, repair_steps)
     verbose && @printf("State dim: %d\n", N)
     verbose && println("-"^60)
 
@@ -642,7 +696,7 @@ function solve_metal(
                            batch_idx, total_batches, this_batch)
 
         batch_seed = splitmix64(seed ⊻ UInt64(batch_idx) ⊻ (UInt64(0xBA7C4) << 16))
-        ic_cpu = generate_initial_conditions(n, this_batch, batch_seed)
+        ic_cpu = generate_initial_conditions(n, this_batch, batch_seed; init_bias_scale=init_bias_scale)
         d_state = MtlArray(ic_cpu)
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
@@ -656,6 +710,7 @@ function solve_metal(
         for traj in 1:this_batch
             x_final = @view result_cpu[:, traj]
             x_bin = topk_mask(x_final, target)
+            x_bin = local_repair(x_bin, line_offsets_cpu, line_points_cpu, repair_steps)
             viols = count_violations_lines(x_bin, line_offsets_cpu, line_points_cpu)
 
             violation_histogram[viols] = get(violation_histogram, viols, 0) + 1
@@ -799,6 +854,8 @@ function main()
     max_batches = args["max-batches"]
     coeff_mode = args["coeff-mode"]
     col_norm_mode = args["col-normalization"]
+    repair_steps = args["repair-steps"]
+    use_policy = args["use-policy"]
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -866,8 +923,16 @@ function main()
         end
     end
 
-    alpha_override = args["alpha"]
-    gamma_override = args["gamma"]
+    policy = use_policy ? policy_for_n(n) : nothing
+    if use_policy
+        coeff_mode = policy.coeff_mode
+        col_norm_mode = policy.col_normalization
+    end
+
+    alpha_override = !isnothing(args["alpha"]) ? args["alpha"] : (use_policy ? policy.alpha : nothing)
+    gamma_override = !isnothing(args["gamma"]) ? args["gamma"] : (use_policy ? policy.gamma : nothing)
+    init_bias_scale = !isnothing(args["init-bias-scale"]) ? Float32(args["init-bias-scale"]) : Float32(use_policy ? policy.init_bias_scale : 2.0)
+    repair_steps = repair_steps > 0 ? repair_steps : (use_policy ? policy.repair_steps : 0)
 
     α, γ, base_α, base_γ, mode_l, avg_triples_per_var, col_scale = choose_coefficients(
         n,
@@ -909,6 +974,8 @@ function main()
         batch_size=batch_size,
         max_batches=max_batches,
         col_normalization=col_norm_mode_l,
+        init_bias_scale=init_bias_scale,
+        repair_steps=repair_steps,
     )
 
     if success
