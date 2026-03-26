@@ -26,14 +26,18 @@ From `approach_1/`:
 python3 autoresearch_runner.py --stage inner_loop
 python3 autoresearch_runner.py --stage promotion
 python3 autoresearch_runner.py --stage all
+python3 autoresearch_compare.py
 ```
 
 Outputs are written under `autoresearch_results/<timestamp>/`.
 
+Plan templates live in `autoresearch/`:
+- `champion_plan.json`
+- `candidate_plan_template.json`
+
 ## Next steps
 Likely high-signal next changes:
-- wire `autoresearch_policy.jl` directly into solver entrypoints
-- add lightweight repair after thresholding
-- expose initialization modes as CLI/configurable policy choices
-- add champion/candidate comparison scripts
-- add holdout drift checks
+- improve the local repair strategy beyond one-swap hillclimbing
+- expose more initialization families as policy-controlled choices
+- add holdout drift checks and automatic promotion rejection
+- wire the same policy pathway into CPU / UDE variants
