@@ -61,6 +61,8 @@ Base.@kwdef struct Config
     mean_line_weight::Float32 = 0.0f0
     alpha_ramp_start::Float32 = 1.0f0
     cardinality_weight::Float32 = 0.0f0
+    init_shape_scale::Float32 = 2.0f0
+    init_shape_floor::Float32 = 0.5f0
 end
 
 @inline function legacy_coefficients(n::Int)
@@ -209,6 +211,14 @@ function parse_cli_args(args)
         "--seed"
             help = "Random seed"
             arg_type = UInt64
+        "--init-shape-scale"
+            help = "Beta initialization shape scale before flooring"
+            arg_type = Float64
+            default = 2.0
+        "--init-shape-floor"
+            help = "Minimum Beta shape parameter for initialization"
+            arg_type = Float64
+            default = 0.5
         "--outdir"
             help = "Output directory"
             arg_type = String
@@ -679,11 +689,17 @@ end
 # Biased Initial Conditions (CPU, then transfer to GPU)
 # ============================================================================
 
-function generate_initial_conditions(n::Int, R::Int, seed::UInt64)
+function generate_initial_conditions(
+    n::Int,
+    R::Int,
+    seed::UInt64,
+    shape_scale::Float32,
+    shape_floor::Float32,
+)
     N = n * n
     target_density = Float32(2 * n) / Float32(N)
-    a = max(0.5f0, 2.0f0 * target_density)
-    b = max(0.5f0, 2.0f0 * (1.0f0 - target_density))
+    a = max(shape_floor, shape_scale * target_density)
+    b = max(shape_floor, shape_scale * (1.0f0 - target_density))
 
     state = Matrix{Float32}(undef, N, R)
     for traj in 1:R
@@ -767,6 +783,7 @@ function solve_metal(
     verbose && @printf("Alpha ramp start: %.4f\n", cfg.alpha_ramp_start)
     verbose && @printf("Mean-line weight: %.4f\n", cfg.mean_line_weight)
     verbose && @printf("Cardinality weight: %.4f\n", cfg.cardinality_weight)
+    verbose && @printf("Init beta shape scale/floor: %.4f / %.4f\n", cfg.init_shape_scale, cfg.init_shape_floor)
     verbose && println("-"^60)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
@@ -827,7 +844,9 @@ function solve_metal(
                            batch_number, batch_offset + total_batches, this_batch)
 
         batch_seed = splitmix64(seed ⊻ UInt64(batch_number) ⊻ (UInt64(0xBA7C4) << 16))
-        ic_cpu = generate_initial_conditions(n, this_batch, batch_seed)
+        ic_cpu = generate_initial_conditions(
+            n, this_batch, batch_seed, cfg.init_shape_scale, cfg.init_shape_floor
+        )
         d_state = MtlArray(ic_cpu)
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
@@ -902,6 +921,8 @@ function solve_metal(
             mean_line_weight=cfg.mean_line_weight,
             alpha_ramp_start=cfg.alpha_ramp_start,
             cardinality_weight=cfg.cardinality_weight,
+            init_shape_scale=cfg.init_shape_scale,
+            init_shape_floor=cfg.init_shape_floor,
             col_normalization_power=col_normalization_power,
             batch_offset=batch_offset,
         )
@@ -941,7 +962,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, col_normalization_power::Float32=1.0f0, batch_offset::Int=0)
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, init_shape_scale::Float32=2.0f0, init_shape_floor::Float32=0.5f0, col_normalization_power::Float32=1.0f0, batch_offset::Int=0)
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -959,6 +980,8 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# alpha_ramp_start=$(alpha_ramp_start)")
         println(io, "# mean_line_weight=$(mean_line_weight)")
         println(io, "# cardinality_weight=$(cardinality_weight)")
+        println(io, "# init_shape_scale=$(init_shape_scale)")
+        println(io, "# init_shape_floor=$(init_shape_floor)")
         method = integrator == "euler" ? "Metal GPU Line-Based Euler Kernel" : "Metal GPU Line-Based Custom RK4 Kernel (v3)"
         println(io, "# method=$(method)")
         println(io, "# col_normalization=$(col_normalization)")
@@ -1003,6 +1026,8 @@ function main()
     mean_line_weight = Float32(args["mean-line-weight"])
     alpha_ramp_start = Float32(args["alpha-ramp-start"])
     cardinality_weight = Float32(args["cardinality-weight"])
+    init_shape_scale = Float32(args["init-shape-scale"])
+    init_shape_floor = Float32(args["init-shape-floor"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -1054,6 +1079,14 @@ function main()
     end
     if cardinality_weight < 0
         println("ERROR: cardinality-weight must be >= 0")
+        return 1
+    end
+    if init_shape_scale <= 0
+        println("ERROR: init-shape-scale must be > 0")
+        return 1
+    end
+    if init_shape_floor <= 0
+        println("ERROR: init-shape-floor must be > 0")
         return 1
     end
 
@@ -1134,6 +1167,8 @@ function main()
         mean_line_weight=mean_line_weight,
         alpha_ramp_start=alpha_ramp_start,
         cardinality_weight=cardinality_weight,
+        init_shape_scale=init_shape_scale,
+        init_shape_floor=init_shape_floor,
     )
 
     success, grid, elapsed, stats, used_seed = solve_metal(
@@ -1155,7 +1190,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --init-shape-scale $(cfg.init_shape_scale) --init-shape-floor $(cfg.init_shape_floor) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
