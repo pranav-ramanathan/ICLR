@@ -513,13 +513,21 @@ end
 function generate_initial_conditions(n::Int, R::Int, seed::UInt64)
     N = n * n
     target_density = Float32(2 * n) / Float32(N)
-    a = max(0.5f0, 2.0f0 * target_density)
-    b = max(0.5f0, 2.0f0 * (1.0f0 - target_density))
+    # Cycle several Beta families across the batch so large-n runs explore
+    # both the old sparse starts and more concentrated starts around 2/n.
+    mode_params = (
+        (max(0.5f0, 2.0f0 * target_density), max(0.5f0, 2.0f0 * (1.0f0 - target_density))),
+        (1.0f0, 1.0f0),
+        (max(0.05f0, 0.5f0 * target_density), max(0.05f0, 0.5f0 * (1.0f0 - target_density))),
+        (max(0.05f0, 6.0f0 * target_density), max(0.05f0, 6.0f0 * (1.0f0 - target_density))),
+        (max(0.05f0, 12.0f0 * target_density), max(0.05f0, 12.0f0 * (1.0f0 - target_density))),
+    )
 
     state = Matrix{Float32}(undef, N, R)
     for traj in 1:R
         traj_seed = splitmix64(seed ⊻ UInt64(n) ⊻ (UInt64(traj) << 1))
         rng = Xoshiro(traj_seed)
+        a, b = mode_params[1 + mod(traj - 1, length(mode_params))]
         for i in 1:N
             u = Float32(rand(rng))^(1.0f0 / a)
             v = Float32(rand(rng))^(1.0f0 / b)
