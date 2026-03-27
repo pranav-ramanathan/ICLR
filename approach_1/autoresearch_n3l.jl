@@ -388,7 +388,7 @@ end
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + half_dt * k1[i]
-                xtmp[i] = min(1.25f0, max(-0.25f0, xi_new))
+                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
             end
         end
 
@@ -425,7 +425,7 @@ end
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + half_dt * k2[i]
-                xtmp[i] = min(1.25f0, max(-0.25f0, xi_new))
+                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
             end
         end
 
@@ -462,7 +462,7 @@ end
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + dt * k3[i]
-                xtmp[i] = min(1.25f0, max(-0.25f0, xi_new))
+                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
             end
         end
 
