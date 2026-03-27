@@ -63,6 +63,7 @@ Base.@kwdef struct Config
     cardinality_weight::Float32 = 0.0f0
     init_shape_scale::Float32 = 2.0f0
     init_shape_floor::Float32 = 0.5f0
+    init_shape_scale_jitter::Float32 = 0.0f0
 end
 
 @inline function legacy_coefficients(n::Int)
@@ -219,6 +220,10 @@ function parse_cli_args(args)
             help = "Minimum Beta shape parameter for initialization"
             arg_type = Float64
             default = 0.5
+        "--init-shape-scale-jitter"
+            help = "Uniform per-trajectory jitter added to init-shape-scale"
+            arg_type = Float64
+            default = 0.0
         "--outdir"
             help = "Output directory"
             arg_type = String
@@ -695,16 +700,24 @@ function generate_initial_conditions(
     seed::UInt64,
     shape_scale::Float32,
     shape_floor::Float32,
+    shape_scale_jitter::Float32,
 )
     N = n * n
     target_density = Float32(2 * n) / Float32(N)
-    a = max(shape_floor, shape_scale * target_density)
-    b = max(shape_floor, shape_scale * (1.0f0 - target_density))
+    scale_lo = max(1.0f-6, shape_scale - shape_scale_jitter)
+    scale_hi = max(scale_lo, shape_scale + shape_scale_jitter)
 
     state = Matrix{Float32}(undef, N, R)
     for traj in 1:R
         traj_seed = splitmix64(seed ⊻ UInt64(n) ⊻ (UInt64(traj) << 1))
         rng = Xoshiro(traj_seed)
+        local_shape_scale = if scale_hi > scale_lo
+            scale_lo + Float32(rand(rng)) * (scale_hi - scale_lo)
+        else
+            shape_scale
+        end
+        a = max(shape_floor, local_shape_scale * target_density)
+        b = max(shape_floor, local_shape_scale * (1.0f0 - target_density))
         for i in 1:N
             u = Float32(rand(rng))^(1.0f0 / a)
             v = Float32(rand(rng))^(1.0f0 / b)
@@ -783,7 +796,10 @@ function solve_metal(
     verbose && @printf("Alpha ramp start: %.4f\n", cfg.alpha_ramp_start)
     verbose && @printf("Mean-line weight: %.4f\n", cfg.mean_line_weight)
     verbose && @printf("Cardinality weight: %.4f\n", cfg.cardinality_weight)
-    verbose && @printf("Init beta shape scale/floor: %.4f / %.4f\n", cfg.init_shape_scale, cfg.init_shape_floor)
+    verbose && @printf(
+        "Init beta shape scale/floor/jitter: %.4f / %.4f / %.4f\n",
+        cfg.init_shape_scale, cfg.init_shape_floor, cfg.init_shape_scale_jitter
+    )
     verbose && println("-"^60)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
@@ -845,7 +861,12 @@ function solve_metal(
 
         batch_seed = splitmix64(seed ⊻ UInt64(batch_number) ⊻ (UInt64(0xBA7C4) << 16))
         ic_cpu = generate_initial_conditions(
-            n, this_batch, batch_seed, cfg.init_shape_scale, cfg.init_shape_floor
+            n,
+            this_batch,
+            batch_seed,
+            cfg.init_shape_scale,
+            cfg.init_shape_floor,
+            cfg.init_shape_scale_jitter,
         )
         d_state = MtlArray(ic_cpu)
 
@@ -923,6 +944,7 @@ function solve_metal(
             cardinality_weight=cfg.cardinality_weight,
             init_shape_scale=cfg.init_shape_scale,
             init_shape_floor=cfg.init_shape_floor,
+            init_shape_scale_jitter=cfg.init_shape_scale_jitter,
             col_normalization_power=col_normalization_power,
             batch_offset=batch_offset,
         )
@@ -962,7 +984,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, init_shape_scale::Float32=2.0f0, init_shape_floor::Float32=0.5f0, col_normalization_power::Float32=1.0f0, batch_offset::Int=0)
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, init_shape_scale::Float32=2.0f0, init_shape_floor::Float32=0.5f0, init_shape_scale_jitter::Float32=0.0f0, col_normalization_power::Float32=1.0f0, batch_offset::Int=0)
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -982,6 +1004,7 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# cardinality_weight=$(cardinality_weight)")
         println(io, "# init_shape_scale=$(init_shape_scale)")
         println(io, "# init_shape_floor=$(init_shape_floor)")
+        println(io, "# init_shape_scale_jitter=$(init_shape_scale_jitter)")
         method = integrator == "euler" ? "Metal GPU Line-Based Euler Kernel" : "Metal GPU Line-Based Custom RK4 Kernel (v3)"
         println(io, "# method=$(method)")
         println(io, "# col_normalization=$(col_normalization)")
@@ -1028,6 +1051,7 @@ function main()
     cardinality_weight = Float32(args["cardinality-weight"])
     init_shape_scale = Float32(args["init-shape-scale"])
     init_shape_floor = Float32(args["init-shape-floor"])
+    init_shape_scale_jitter = Float32(args["init-shape-scale-jitter"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -1087,6 +1111,10 @@ function main()
     end
     if init_shape_floor <= 0
         println("ERROR: init-shape-floor must be > 0")
+        return 1
+    end
+    if init_shape_scale_jitter < 0
+        println("ERROR: init-shape-scale-jitter must be >= 0")
         return 1
     end
 
@@ -1169,6 +1197,7 @@ function main()
         cardinality_weight=cardinality_weight,
         init_shape_scale=init_shape_scale,
         init_shape_floor=init_shape_floor,
+        init_shape_scale_jitter=init_shape_scale_jitter,
     )
 
     success, grid, elapsed, stats, used_seed = solve_metal(
@@ -1190,7 +1219,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --init-shape-scale $(cfg.init_shape_scale) --init-shape-floor $(cfg.init_shape_floor) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --init-shape-scale $(cfg.init_shape_scale) --init-shape-floor $(cfg.init_shape_floor) --init-shape-scale-jitter $(cfg.init_shape_scale_jitter) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
