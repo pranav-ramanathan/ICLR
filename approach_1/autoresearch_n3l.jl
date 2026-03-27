@@ -20,6 +20,7 @@ using ArgParse
 include("logging_utils.jl")
 
 const MAX_STATE_DIM = 1024  # kernel private scratch limit (supports n <= 32)
+const AVG_LINE_VIOLATION_WEIGHT = 1.0f0
 
 # ============================================================================
 # Deterministic RNG Helpers
@@ -371,6 +372,9 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_len_f = Float32(stop_idx - start_idx + Int32(1))
+            line_pair_total = 0.5f0 * (s1 * s1 - s2)
+            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -379,7 +383,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k1[p] -= α * scale * pair_sum
+                @inbounds k1[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
             end
         end
 
@@ -409,6 +413,9 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_len_f = Float32(stop_idx - start_idx + Int32(1))
+            line_pair_total = 0.5f0 * (s1 * s1 - s2)
+            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -417,7 +424,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k2[p] -= α * scale * pair_sum
+                @inbounds k2[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
             end
         end
 
@@ -446,6 +453,9 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_len_f = Float32(stop_idx - start_idx + Int32(1))
+            line_pair_total = 0.5f0 * (s1 * s1 - s2)
+            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -454,7 +464,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k3[p] -= α * scale * pair_sum
+                @inbounds k3[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
             end
         end
 
@@ -483,6 +493,9 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_len_f = Float32(stop_idx - start_idx + Int32(1))
+            line_pair_total = 0.5f0 * (s1 * s1 - s2)
+            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -491,7 +504,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k4[p] -= α * scale * pair_sum
+                @inbounds k4[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
             end
         end
 
