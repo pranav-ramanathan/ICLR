@@ -20,7 +20,6 @@ using ArgParse
 include("logging_utils.jl")
 
 const MAX_STATE_DIM = 1024  # kernel private scratch limit (supports n <= 32)
-const AVG_LINE_VIOLATION_WEIGHT = 1.0f0
 
 # ============================================================================
 # Deterministic RNG Helpers
@@ -167,9 +166,13 @@ function parse_cli_args(args)
             arg_type = Float64
             default = 10.0
         "--dt"
-            help = "RK4 timestep"
+            help = "Integrator timestep"
             arg_type = Float64
             default = 0.005
+        "--integrator"
+            help = "Integrator: rk4 | euler"
+            arg_type = String
+            default = "rk4"
         "--alpha"
             help = "Override alpha penalty coefficient"
             arg_type = Float64
@@ -372,9 +375,6 @@ end
                 s1 += x
                 s2 += x * x
             end
-            line_len_f = Float32(stop_idx - start_idx + Int32(1))
-            line_pair_total = 0.5f0 * (s1 * s1 - s2)
-            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -383,7 +383,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k1[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
+                @inbounds k1[p] -= α * scale * pair_sum
             end
         end
 
@@ -413,9 +413,6 @@ end
                 s1 += x
                 s2 += x * x
             end
-            line_len_f = Float32(stop_idx - start_idx + Int32(1))
-            line_pair_total = 0.5f0 * (s1 * s1 - s2)
-            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -424,7 +421,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k2[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
+                @inbounds k2[p] -= α * scale * pair_sum
             end
         end
 
@@ -453,9 +450,6 @@ end
                 s1 += x
                 s2 += x * x
             end
-            line_len_f = Float32(stop_idx - start_idx + Int32(1))
-            line_pair_total = 0.5f0 * (s1 * s1 - s2)
-            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -464,7 +458,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k3[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
+                @inbounds k3[p] -= α * scale * pair_sum
             end
         end
 
@@ -493,9 +487,6 @@ end
                 s1 += x
                 s2 += x * x
             end
-            line_len_f = Float32(stop_idx - start_idx + Int32(1))
-            line_pair_total = 0.5f0 * (s1 * s1 - s2)
-            line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -504,7 +495,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k4[p] -= α * scale * (pair_sum + AVG_LINE_VIOLATION_WEIGHT * line_mean_pair)
+                @inbounds k4[p] -= α * scale * pair_sum
             end
         end
 
@@ -513,6 +504,62 @@ end
         for i in Int32(1):N
             @inbounds begin
                 xnew = state[i, traj] + sixth_dt * (k1[i] + 2.0f0 * k2[i] + 2.0f0 * k3[i] + k4[i])
+                state[i, traj] = min(1.0f0, max(0.0f0, xnew))
+            end
+        end
+    end
+end
+
+@kernel function euler_gradient_flow_lines_kernel!(
+    state,
+    @Const(line_offsets),
+    @Const(line_points),
+    @Const(point_col_scale),
+    α::Float32,
+    β::Float32,
+    γ::Float32,
+    dt::Float32,
+    nsteps::Int32,
+    N::Int32,
+    L::Int32,
+)
+    traj = @index(Global, Linear)
+
+    dx = @private Float32 (MAX_STATE_DIM,)
+
+    for step in Int32(1):nsteps
+        for i in Int32(1):N
+            xi = state[i, traj]
+            @inbounds dx[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+
+        for l in Int32(1):L
+            start_idx = @inbounds line_offsets[l]
+            stop_idx = @inbounds line_offsets[l + Int32(1)] - Int32(1)
+
+            s1 = 0.0f0
+            s2 = 0.0f0
+            for idx in start_idx:stop_idx
+                p = @inbounds line_points[idx]
+                x = state[p, traj]
+                s1 += x
+                s2 += x * x
+            end
+
+            for idx in start_idx:stop_idx
+                p = @inbounds line_points[idx]
+                xi = state[p, traj]
+                s1o = s1 - xi
+                s2o = s2 - xi * xi
+                pair_sum = 0.5f0 * (s1o * s1o - s2o)
+                scale = @inbounds point_col_scale[p]
+                @inbounds dx[p] -= α * scale * pair_sum
+            end
+        end
+
+        for i in Int32(1):N
+            @inbounds begin
+                xnew = state[i, traj] + dt * dx[i]
                 state[i, traj] = min(1.0f0, max(0.0f0, xnew))
             end
         end
@@ -580,6 +627,7 @@ function solve_metal(
     batch_size::Int=1024,
     max_batches::Int=0,
     col_normalization::String="mean-incidence",
+    integrator::String="rk4",
 )
     n = cfg.n
     N = Int32(n * n)
@@ -603,6 +651,7 @@ function solve_metal(
     verbose && @printf("Max: %d traj, T=%.3fs (effective %.3fs), dt=%.4f, steps=%d\n",
                        cfg.R, cfg.T, effective_T, cfg.dt, nsteps)
     verbose && @printf("Batch size: %d | Seed: %d\n", batch_size, seed)
+    verbose && @printf("Integrator: %s\n", integrator)
     verbose && println("-"^60)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
@@ -615,7 +664,12 @@ function solve_metal(
     d_point_col_scale = MtlArray(point_col_scale_cpu)
 
     backend = Metal.MetalBackend()
-    kern = rk4_gradient_flow_lines_kernel!(backend, 64)
+    integrator_l = lowercase(integrator)
+    kern = if integrator_l == "euler"
+        euler_gradient_flow_lines_kernel!(backend, 64)
+    else
+        rk4_gradient_flow_lines_kernel!(backend, 64)
+    end
 
     verbose && print("Warming up Metal GPU (compiling kernel)...")
     try
@@ -724,7 +778,8 @@ function solve_metal(
         print_grid(solution_grid)
         save_solution(
             n, solution_grid, solution_traj_id, cfg.R, cfg.T, seed, cfg.α, cfg.γ, outdir;
-            col_normalization=col_normalization
+            col_normalization=col_normalization,
+            integrator=integrator_l,
         )
 
         return true, solution_grid, elapsed, Dict(:success => 1, :tried => total_tried), seed
@@ -762,7 +817,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence")
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4")
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -776,7 +831,8 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# T=$(T)")
         println(io, "# seed=$(seed)")
         println(io, "# α=$(α), β=1.0, γ=$(γ)")
-        println(io, "# method=Metal GPU Line-Based Custom RK4 Kernel (v3)")
+        method = integrator == "euler" ? "Metal GPU Line-Based Euler Kernel" : "Metal GPU Line-Based Custom RK4 Kernel (v3)"
+        println(io, "# method=$(method)")
         println(io, "# col_normalization=$(col_normalization)")
         println(io, "# timestamp=$(Dates.format(now(UTC), "yyyy-mm-ddTHH:MM:SSZ"))")
         println(io, "#")
@@ -812,6 +868,7 @@ function main()
     max_batches = args["max-batches"]
     coeff_mode = args["coeff-mode"]
     col_norm_mode = args["col-normalization"]
+    integrator = lowercase(args["integrator"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -839,6 +896,10 @@ function main()
     end
     if !(lowercase(col_norm_mode) in ("mean-incidence", "none"))
         println("ERROR: col-normalization must be one of: mean-incidence, none")
+        return 1
+    end
+    if !(integrator in ("rk4", "euler"))
+        println("ERROR: integrator must be one of: rk4, euler")
         return 1
     end
 
@@ -922,12 +983,13 @@ function main()
         batch_size=batch_size,
         max_batches=max_batches,
         col_normalization=col_norm_mode_l,
+        integrator=integrator,
     )
 
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
