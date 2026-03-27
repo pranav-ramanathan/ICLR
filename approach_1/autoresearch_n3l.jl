@@ -60,6 +60,7 @@ Base.@kwdef struct Config
     γ::Float32 = 4.5f0
     mean_line_weight::Float32 = 0.0f0
     alpha_ramp_start::Float32 = 1.0f0
+    cardinality_weight::Float32 = 0.0f0
 end
 
 @inline function legacy_coefficients(n::Int)
@@ -189,6 +190,10 @@ function parse_cli_args(args)
             help = "Initial alpha multiplier for linear ramp to 1.0"
             arg_type = Float64
             default = 1.0
+        "--cardinality-weight"
+            help = "Weight on penalty keeping sum(x) near 2n"
+            arg_type = Float64
+            default = 0.0
         "--coeff-mode"
             help = "Coefficient strategy when not overridden: normalized | legacy | density"
             arg_type = String
@@ -352,6 +357,8 @@ end
     α::Float32,
     alpha_ramp_start::Float32,
     mean_line_weight::Float32,
+    cardinality_weight::Float32,
+    target_mass::Float32,
     β::Float32,
     γ::Float32,
     dt::Float32,
@@ -373,9 +380,18 @@ end
         α_step = α * (alpha_ramp_start + (1.0f0 - alpha_ramp_start) * step_frac)
 
         # ---- k1 = f(x) ----
+        sum_x = 0.0f0
         for i in Int32(1):N
             xi = state[i, traj]
+            sum_x += xi
             @inbounds k1[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+        card_shift = 0.0f0
+        if cardinality_weight != 0.0f0
+            card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
+            for i in Int32(1):N
+                @inbounds k1[i] -= card_shift
+            end
         end
 
         for l in Int32(1):L
@@ -410,16 +426,24 @@ end
 
         # ---- k2 = f(x + dt/2 * k1) ----
         half_dt = dt * 0.5f0
+        sum_x = 0.0f0
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + half_dt * k1[i]
                 xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
+                sum_x += xtmp[i]
             end
         end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
             @inbounds k2[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+        if cardinality_weight != 0.0f0
+            card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
+            for i in Int32(1):N
+                @inbounds k2[i] -= card_shift
+            end
         end
 
         for l in Int32(1):L
@@ -453,16 +477,24 @@ end
         end
 
         # ---- k3 = f(x + dt/2 * k2) ----
+        sum_x = 0.0f0
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + half_dt * k2[i]
                 xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
+                sum_x += xtmp[i]
             end
         end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
             @inbounds k3[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+        if cardinality_weight != 0.0f0
+            card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
+            for i in Int32(1):N
+                @inbounds k3[i] -= card_shift
+            end
         end
 
         for l in Int32(1):L
@@ -496,16 +528,24 @@ end
         end
 
         # ---- k4 = f(x + dt * k3) ----
+        sum_x = 0.0f0
         for i in Int32(1):N
             @inbounds begin
                 xi_new = state[i, traj] + dt * k3[i]
                 xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
+                sum_x += xtmp[i]
             end
         end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
             @inbounds k4[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+        if cardinality_weight != 0.0f0
+            card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
+            for i in Int32(1):N
+                @inbounds k4[i] -= card_shift
+            end
         end
 
         for l in Int32(1):L
@@ -557,6 +597,8 @@ end
     α::Float32,
     alpha_ramp_start::Float32,
     mean_line_weight::Float32,
+    cardinality_weight::Float32,
+    target_mass::Float32,
     β::Float32,
     γ::Float32,
     dt::Float32,
@@ -572,9 +614,17 @@ end
         step_frac = nsteps <= Int32(1) ? 1.0f0 : Float32(step - Int32(1)) / Float32(nsteps - Int32(1))
         α_step = α * (alpha_ramp_start + (1.0f0 - alpha_ramp_start) * step_frac)
 
+        sum_x = 0.0f0
         for i in Int32(1):N
             xi = state[i, traj]
+            sum_x += xi
             @inbounds dx[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+        if cardinality_weight != 0.0f0
+            card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
+            for i in Int32(1):N
+                @inbounds dx[i] -= card_shift
+            end
         end
 
         for l in Int32(1):L
@@ -704,6 +754,7 @@ function solve_metal(
     verbose && @printf("Integrator: %s\n", integrator)
     verbose && @printf("Alpha ramp start: %.4f\n", cfg.alpha_ramp_start)
     verbose && @printf("Mean-line weight: %.4f\n", cfg.mean_line_weight)
+    verbose && @printf("Cardinality weight: %.4f\n", cfg.cardinality_weight)
     verbose && println("-"^60)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
@@ -714,6 +765,7 @@ function solve_metal(
     d_line_offsets = MtlArray(line_offsets_cpu)
     d_line_points = MtlArray(line_points_cpu)
     d_point_col_scale = MtlArray(point_col_scale_cpu)
+    target_mass = Float32(target)
 
     backend = Metal.MetalBackend()
     integrator_l = lowercase(integrator)
@@ -727,7 +779,8 @@ function solve_metal(
     try
         warmup_state = MtlArray(rand(Float32, N, 2))
         kern(warmup_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
+             cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.cardinality_weight, target_mass,
+             cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
              ndrange=2)
         KernelAbstractions.synchronize(backend)
         verbose && println("\n  ✓ Metal warmup OK")
@@ -765,7 +818,8 @@ function solve_metal(
         d_state = MtlArray(ic_cpu)
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
+             cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.cardinality_weight, target_mass,
+             cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
              ndrange=this_batch)
         KernelAbstractions.synchronize(backend)
 
@@ -834,6 +888,7 @@ function solve_metal(
             integrator=integrator_l,
             mean_line_weight=cfg.mean_line_weight,
             alpha_ramp_start=cfg.alpha_ramp_start,
+            cardinality_weight=cfg.cardinality_weight,
         )
 
         return true, solution_grid, elapsed, Dict(:success => 1, :tried => total_tried), seed
@@ -871,7 +926,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0)
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0)
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -887,6 +942,7 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# α=$(α), β=1.0, γ=$(γ)")
         println(io, "# alpha_ramp_start=$(alpha_ramp_start)")
         println(io, "# mean_line_weight=$(mean_line_weight)")
+        println(io, "# cardinality_weight=$(cardinality_weight)")
         method = integrator == "euler" ? "Metal GPU Line-Based Euler Kernel" : "Metal GPU Line-Based Custom RK4 Kernel (v3)"
         println(io, "# method=$(method)")
         println(io, "# col_normalization=$(col_normalization)")
@@ -927,6 +983,7 @@ function main()
     integrator = lowercase(args["integrator"])
     mean_line_weight = Float32(args["mean-line-weight"])
     alpha_ramp_start = Float32(args["alpha-ramp-start"])
+    cardinality_weight = Float32(args["cardinality-weight"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -966,6 +1023,10 @@ function main()
     end
     if !(0 <= alpha_ramp_start <= 1)
         println("ERROR: alpha-ramp-start must be in [0, 1]")
+        return 1
+    end
+    if cardinality_weight < 0
+        println("ERROR: cardinality-weight must be >= 0")
         return 1
     end
 
@@ -1045,6 +1106,7 @@ function main()
         γ=γ,
         mean_line_weight=mean_line_weight,
         alpha_ramp_start=alpha_ramp_start,
+        cardinality_weight=cardinality_weight,
     )
 
     success, grid, elapsed, stats, used_seed = solve_metal(
@@ -1064,7 +1126,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
