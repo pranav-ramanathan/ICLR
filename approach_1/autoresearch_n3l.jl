@@ -224,6 +224,10 @@ function parse_cli_args(args)
             help = "Maximum number of batches (0 = unlimited until R)"
             arg_type = Int
             default = 0
+        "--batch-offset"
+            help = "Starting batch index offset for fresh trajectory windows"
+            arg_type = Int
+            default = 0
     end
 
     return parse_args(args, s)
@@ -731,6 +735,7 @@ function solve_metal(
     verbose::Bool=true,
     batch_size::Int=1024,
     max_batches::Int=0,
+    batch_offset::Int=0,
     col_normalization::String="mean-incidence",
     integrator::String="rk4",
     col_normalization_power::Float32=1.0f0,
@@ -757,6 +762,7 @@ function solve_metal(
     verbose && @printf("Max: %d traj, T=%.3fs (effective %.3fs), dt=%.4f, steps=%d\n",
                        cfg.R, cfg.T, effective_T, cfg.dt, nsteps)
     verbose && @printf("Batch size: %d | Seed: %d\n", batch_size, seed)
+    verbose && @printf("Batch offset: %d\n", batch_offset)
     verbose && @printf("Integrator: %s\n", integrator)
     verbose && @printf("Alpha ramp start: %.4f\n", cfg.alpha_ramp_start)
     verbose && @printf("Mean-line weight: %.4f\n", cfg.mean_line_weight)
@@ -816,10 +822,11 @@ function solve_metal(
         this_batch = min(batch_size, total_traj - total_tried)
         this_batch <= 0 && break
 
+        batch_number = batch_offset + batch_idx
         verbose && @printf("[Batch %d/%d] Launching %d trajectories on GPU...\n",
-                           batch_idx, total_batches, this_batch)
+                           batch_number, batch_offset + total_batches, this_batch)
 
-        batch_seed = splitmix64(seed ⊻ UInt64(batch_idx) ⊻ (UInt64(0xBA7C4) << 16))
+        batch_seed = splitmix64(seed ⊻ UInt64(batch_number) ⊻ (UInt64(0xBA7C4) << 16))
         ic_cpu = generate_initial_conditions(n, this_batch, batch_seed)
         d_state = MtlArray(ic_cpu)
 
@@ -848,7 +855,7 @@ function solve_metal(
                 solution_grid = reshape(x_bin, (n, n))
                 solution_traj_id = total_tried + traj
                 elapsed = time() - start_time
-                verbose && @printf("  SOLUTION! batch=%d, traj=%d, time=%.2fs\n", batch_idx, traj, elapsed)
+                verbose && @printf("  SOLUTION! batch=%d, traj=%d, time=%.2fs\n", batch_number, traj, elapsed)
             end
         end
 
@@ -896,6 +903,7 @@ function solve_metal(
             alpha_ramp_start=cfg.alpha_ramp_start,
             cardinality_weight=cfg.cardinality_weight,
             col_normalization_power=col_normalization_power,
+            batch_offset=batch_offset,
         )
 
         return true, solution_grid, elapsed, Dict(:success => 1, :tried => total_tried), seed
@@ -933,7 +941,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, col_normalization_power::Float32=1.0f0)
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0, alpha_ramp_start::Float32=1.0f0, cardinality_weight::Float32=0.0f0, col_normalization_power::Float32=1.0f0, batch_offset::Int=0)
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -946,6 +954,7 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# R=$(R)")
         println(io, "# T=$(T)")
         println(io, "# seed=$(seed)")
+        println(io, "# batch_offset=$(batch_offset)")
         println(io, "# α=$(α), β=1.0, γ=$(γ)")
         println(io, "# alpha_ramp_start=$(alpha_ramp_start)")
         println(io, "# mean_line_weight=$(mean_line_weight)")
@@ -986,6 +995,7 @@ function main()
     verbose = !quiet
     batch_size = args["batch-size"]
     max_batches = args["max-batches"]
+    batch_offset = args["batch-offset"]
     coeff_mode = args["coeff-mode"]
     col_norm_mode = args["col-normalization"]
     col_norm_power = Float32(args["col-normalization-power"])
@@ -1016,6 +1026,10 @@ function main()
     end
     if max_batches < 0
         println("ERROR: max-batches must be >= 0")
+        return 1
+    end
+    if batch_offset < 0
+        println("ERROR: batch-offset must be >= 0")
         return 1
     end
     if !(lowercase(col_norm_mode) in ("mean-incidence", "none"))
@@ -1132,6 +1146,7 @@ function main()
         verbose=verbose,
         batch_size=batch_size,
         max_batches=max_batches,
+        batch_offset=batch_offset,
         col_normalization=col_norm_mode_l,
         integrator=integrator,
         col_normalization_power=col_norm_power,
@@ -1140,7 +1155,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
