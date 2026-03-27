@@ -58,6 +58,7 @@ Base.@kwdef struct Config
     α::Float32 = 10.0f0
     β::Float32 = 1.0f0
     γ::Float32 = 4.5f0
+    mean_line_weight::Float32 = 0.0f0
 end
 
 @inline function legacy_coefficients(n::Int)
@@ -179,6 +180,10 @@ function parse_cli_args(args)
         "--gamma"
             help = "Override gamma binary regularization"
             arg_type = Float64
+        "--mean-line-weight"
+            help = "Weight on the mean line-violation signal"
+            arg_type = Float64
+            default = 0.0
         "--coeff-mode"
             help = "Coefficient strategy when not overridden: normalized | legacy | density"
             arg_type = String
@@ -340,6 +345,7 @@ end
     @Const(line_points), # packed point indices for all lines (Int32)
     @Const(point_col_scale), # N vector (Float32) pointwise collinearity scale
     α::Float32,
+    mean_line_weight::Float32,
     β::Float32,
     γ::Float32,
     dt::Float32,
@@ -375,6 +381,12 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_mean_pair = 0.0f0
+            if mean_line_weight != 0.0f0
+                line_len_f = Float32(stop_idx - start_idx + Int32(1))
+                line_pair_total = 0.5f0 * (s1 * s1 - s2)
+                line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
+            end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -383,7 +395,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k1[p] -= α * scale * pair_sum
+                @inbounds k1[p] -= α * scale * (pair_sum + mean_line_weight * line_mean_pair)
             end
         end
 
@@ -413,6 +425,12 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_mean_pair = 0.0f0
+            if mean_line_weight != 0.0f0
+                line_len_f = Float32(stop_idx - start_idx + Int32(1))
+                line_pair_total = 0.5f0 * (s1 * s1 - s2)
+                line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
+            end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -421,7 +439,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k2[p] -= α * scale * pair_sum
+                @inbounds k2[p] -= α * scale * (pair_sum + mean_line_weight * line_mean_pair)
             end
         end
 
@@ -450,6 +468,12 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_mean_pair = 0.0f0
+            if mean_line_weight != 0.0f0
+                line_len_f = Float32(stop_idx - start_idx + Int32(1))
+                line_pair_total = 0.5f0 * (s1 * s1 - s2)
+                line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
+            end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -458,7 +482,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k3[p] -= α * scale * pair_sum
+                @inbounds k3[p] -= α * scale * (pair_sum + mean_line_weight * line_mean_pair)
             end
         end
 
@@ -487,6 +511,12 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_mean_pair = 0.0f0
+            if mean_line_weight != 0.0f0
+                line_len_f = Float32(stop_idx - start_idx + Int32(1))
+                line_pair_total = 0.5f0 * (s1 * s1 - s2)
+                line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
+            end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -495,7 +525,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k4[p] -= α * scale * pair_sum
+                @inbounds k4[p] -= α * scale * (pair_sum + mean_line_weight * line_mean_pair)
             end
         end
 
@@ -516,6 +546,7 @@ end
     @Const(line_points),
     @Const(point_col_scale),
     α::Float32,
+    mean_line_weight::Float32,
     β::Float32,
     γ::Float32,
     dt::Float32,
@@ -545,6 +576,12 @@ end
                 s1 += x
                 s2 += x * x
             end
+            line_mean_pair = 0.0f0
+            if mean_line_weight != 0.0f0
+                line_len_f = Float32(stop_idx - start_idx + Int32(1))
+                line_pair_total = 0.5f0 * (s1 * s1 - s2)
+                line_mean_pair = ((line_len_f - 2.0f0) / line_len_f) * line_pair_total
+            end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
@@ -553,7 +590,7 @@ end
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds dx[p] -= α * scale * pair_sum
+                @inbounds dx[p] -= α * scale * (pair_sum + mean_line_weight * line_mean_pair)
             end
         end
 
@@ -652,6 +689,7 @@ function solve_metal(
                        cfg.R, cfg.T, effective_T, cfg.dt, nsteps)
     verbose && @printf("Batch size: %d | Seed: %d\n", batch_size, seed)
     verbose && @printf("Integrator: %s\n", integrator)
+    verbose && @printf("Mean-line weight: %.4f\n", cfg.mean_line_weight)
     verbose && println("-"^60)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
@@ -675,7 +713,7 @@ function solve_metal(
     try
         warmup_state = MtlArray(rand(Float32, N, 2))
         kern(warmup_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
+             cfg.α, cfg.mean_line_weight, cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
              ndrange=2)
         KernelAbstractions.synchronize(backend)
         verbose && println("\n  ✓ Metal warmup OK")
@@ -713,7 +751,7 @@ function solve_metal(
         d_state = MtlArray(ic_cpu)
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
+             cfg.α, cfg.mean_line_weight, cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
              ndrange=this_batch)
         KernelAbstractions.synchronize(backend)
 
@@ -780,6 +818,7 @@ function solve_metal(
             n, solution_grid, solution_traj_id, cfg.R, cfg.T, seed, cfg.α, cfg.γ, outdir;
             col_normalization=col_normalization,
             integrator=integrator_l,
+            mean_line_weight=cfg.mean_line_weight,
         )
 
         return true, solution_grid, elapsed, Dict(:success => 1, :tried => total_tried), seed
@@ -817,7 +856,7 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4")
+function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence", integrator::String="rk4", mean_line_weight::Float32=0.0f0)
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
@@ -831,6 +870,7 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# T=$(T)")
         println(io, "# seed=$(seed)")
         println(io, "# α=$(α), β=1.0, γ=$(γ)")
+        println(io, "# mean_line_weight=$(mean_line_weight)")
         method = integrator == "euler" ? "Metal GPU Line-Based Euler Kernel" : "Metal GPU Line-Based Custom RK4 Kernel (v3)"
         println(io, "# method=$(method)")
         println(io, "# col_normalization=$(col_normalization)")
@@ -869,6 +909,7 @@ function main()
     coeff_mode = args["coeff-mode"]
     col_norm_mode = args["col-normalization"]
     integrator = lowercase(args["integrator"])
+    mean_line_weight = Float32(args["mean-line-weight"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -900,6 +941,10 @@ function main()
     end
     if !(integrator in ("rk4", "euler"))
         println("ERROR: integrator must be one of: rk4, euler")
+        return 1
+    end
+    if mean_line_weight < 0
+        println("ERROR: mean-line-weight must be >= 0")
         return 1
     end
 
@@ -970,7 +1015,7 @@ function main()
         end
     end
 
-    cfg = Config(n=n, R=R, T=T, dt=dt, α=α, γ=γ)
+    cfg = Config(n=n, R=R, T=T, dt=dt, α=α, γ=γ, mean_line_weight=mean_line_weight)
 
     success, grid, elapsed, stats, used_seed = solve_metal(
         cfg,
@@ -989,7 +1034,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --mean-line-weight $(cfg.mean_line_weight) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
