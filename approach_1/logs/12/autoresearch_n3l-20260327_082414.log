@@ -1,0 +1,84 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 898 | Packed points: 3468 | Max len: 12 | Triple-equiv: 10332 | 0.002s
+  Collinearity normalization: mean-incidence | incidence mean=215.250, min=177.000, max=298.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+============================================================
+N3L AutoResearch — Metal GPU (autoresearch_n3l)
+============================================================
+n=12, target=24 | α=10.000, β=1.0, γ=4.500
+Max: 9999 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 8333875694926021159
+------------------------------------------------------------
+Lines: 898 | Packed points: 3468 | max line len: 12 | triple-equivalent terms: 10332
+Collinearity normalization: mean-incidence
+State dim: 144
+------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+------------------------------------------------------------
+[Batch 1/8] Launching 1024 trajectories on GPU...
+  SOLUTION! batch=1, traj=456, time=15.46s
+  Best violations: 0 | 1024 tried | 66.0 traj/s
+------------------------------------------------------------
+SUCCESS
+Time: 15.53s | Tried: 1024/8192 (12.5%) | Rate: 66.0/s
+
+Violation distribution:
+   0 violations:     1 ( 0.10%) 
+   1 violations:    11 ( 1.07%) #
+   2 violations:    36 ( 3.52%) ##
+   3 violations:    51 ( 4.98%) ##
+   4 violations:    75 ( 7.32%) ####
+   5 violations:   101 ( 9.86%) #####
+   6 violations:    80 ( 7.81%) ####
+   7 violations:    58 ( 5.66%) ###
+   8 violations:    68 ( 6.64%) ###
+   9 violations:    87 ( 8.50%) ####
+  10 violations:    83 ( 8.11%) ####
+  11 violations:    81 ( 7.91%) ####
+  12 violations:    41 ( 4.00%) ##
+  13 violations:    22 ( 2.15%) #
+  14 violations:    17 ( 1.66%) #
+  15 violations:    27 ( 2.64%) #
+  16 violations:    25 ( 2.44%) #
+  17 violations:    38 ( 3.71%) ##
+  18 violations:    37 ( 3.61%) ##
+  19 violations:    19 ( 1.86%) #
+  20 violations:    10 ( 0.98%) 
+  21 violations:     5 ( 0.49%) 
+  22 violations:     3 ( 0.29%) 
+  23 violations:     2 ( 0.20%) 
+  25 violations:     1 ( 0.10%) 
+  26 violations:     2 ( 0.20%) 
+  27 violations:     5 ( 0.49%) 
+  28 violations:     8 ( 0.78%) 
+  29 violations:     8 ( 0.78%) 
+  30 violations:     5 ( 0.49%) 
+  31 violations:     7 ( 0.68%) 
+  32 violations:     4 ( 0.39%) 
+  42 violations:     1 ( 0.10%) 
+  44 violations:     3 ( 0.29%) 
+  45 violations:     1 ( 0.10%) 
+  68 violations:     1 ( 0.10%) 
+
+Solution:
+  · · · · · ● ● · · · · · 
+  · · · · · · · · ● · ● · 
+  ● · · · · · ● · · · · · 
+  · · · ● · · · · · · ● · 
+  · ● · ● · · · · · · · · 
+  · · · · · · · · ● · · ● 
+  · · · · · ● · · · · · ● 
+  ● · · · · · · · · ● · · 
+  · · ● · ● · · · · · · · 
+  · ● · · · · · · · ● · · 
+  · · ● · · · · ● · · · · 
+  · · · · ● · · ● · · · · 
+  Saved: solutions/12/sol_autoresearch_n3l_20260327_082438_traj456.txt
+
+Reproduce exact solution:
+julia --project=. /Users/pranavr/Developer/Work/Research/ICLR/approach_1/autoresearch_n3l.jl 12 --R 9999 --T 10.0 --dt 0.005 --coeff-mode normalized --col-normalization mean-incidence --alpha 10.0 --gamma 4.5 --seed 8333875694926021159 --batch-size 1024 --max-batches 8 --outdir solutions

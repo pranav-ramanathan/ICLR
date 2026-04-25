@@ -1,0 +1,61 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 174 | Packed points: 692 | Max len: 8 | Triple-equiv: 1544 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=72.375, min=61.000, max=98.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+  density target enabled: δ>0. Consider using --beta 0.0 to avoid double-driving density.
+======================================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)
+  z-logit state + sigmoid(x) + optional smooth density target
+======================================================================
+n=8, target=16 | α=10.000, β=1.000, γ=4.500, δ=1.500
+Max: 5000 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 7884341572110817810
+----------------------------------------------------------------------
+Lines: 174 | Packed points: 692 | max line len: 8 | triple-equivalent terms: 1544
+Collinearity normalization: mean-incidence
+State dim: 64
+----------------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+----------------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+  SOLUTION! batch=1, traj=330, time=4.54s
+  Best violations: 0 | 1024 tried | 222.7 traj/s
+----------------------------------------------------------------------
+SUCCESS
+Time: 4.60s | Tried: 1024/5000 (20.5%) | Rate: 222.7/s
+
+Violation distribution:
+   0 violations:     2 ( 0.20%) 
+   1 violations:    11 ( 1.07%) #
+   2 violations:    70 ( 6.84%) ###
+   3 violations:   172 (16.80%) ########
+   4 violations:   261 (25.49%) #############
+   5 violations:   201 (19.63%) ##########
+   6 violations:   120 (11.72%) ######
+   7 violations:    92 ( 8.98%) ####
+   8 violations:    43 ( 4.20%) ##
+   9 violations:    28 ( 2.73%) #
+  10 violations:    17 ( 1.66%) #
+  11 violations:     3 ( 0.29%) 
+  12 violations:     1 ( 0.10%) 
+  13 violations:     2 ( 0.20%) 
+  18 violations:     1 ( 0.10%) 
+
+Solution:
+  · · ● · · · ● · 
+  ● ● · · · · · · 
+  · · · ● · ● · · 
+  · ● · · · · · ● 
+  · · · ● · ● · · 
+  ● · · · · · · ● 
+  · · · · ● · ● · 
+  · · ● · ● · · · 
+  Saved: solutions/8/sol_metal_v4_20260223_203046_traj330.txt
+
+Reproduce exact solution:
+julia --project=. metal_v4.jl 8 --R 5000 --T 10.0 --dt 0.005 --coeff-mode normalized --col-normalization mean-incidence --alpha 10.0 --beta 1.0 --gamma 4.5 --delta 1.5 --seed 7884341572110817810 --batch-size 1024 --max-batches 0 --outdir solutions

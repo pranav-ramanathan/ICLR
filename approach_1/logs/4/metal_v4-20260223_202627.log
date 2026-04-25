@@ -1,0 +1,49 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 14 | Packed points: 52 | Max len: 4 | Triple-equiv: 44 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=8.250, min=7.000, max=10.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+======================================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)
+  z-logit state + sigmoid(x) + optional smooth density target
+======================================================================
+n=4, target=8 | α=10.000, β=1.000, γ=4.500, δ=0.000
+Max: 5000 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 10271264485487787535
+----------------------------------------------------------------------
+Lines: 14 | Packed points: 52 | max line len: 4 | triple-equivalent terms: 44
+Collinearity normalization: mean-incidence
+State dim: 16
+----------------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+----------------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+  SOLUTION! batch=1, traj=16, time=0.55s
+  Best violations: 0 | 1024 tried | 1694.8 traj/s
+----------------------------------------------------------------------
+SUCCESS
+Time: 0.60s | Tried: 1024/5000 (20.5%) | Rate: 1694.7/s
+
+Violation distribution:
+   0 violations:   122 (11.91%) ######
+   1 violations:   252 (24.61%) ############
+   2 violations:   453 (44.24%) ######################
+   3 violations:   142 (13.87%) #######
+   4 violations:    31 ( 3.03%) ##
+   5 violations:    19 ( 1.86%) #
+   6 violations:     4 ( 0.39%) 
+   8 violations:     1 ( 0.10%) 
+
+Solution:
+  · · ● ● 
+  ● ● · · 
+  · · ● ● 
+  ● ● · · 
+  Saved: solutions/4/sol_metal_v4_20260223_202635_traj16.txt
+
+Reproduce exact solution:
+julia --project=. metal_v4.jl 4 --R 5000 --T 10.0 --dt 0.005 --coeff-mode normalized --col-normalization mean-incidence --alpha 10.0 --beta 1.0 --gamma 4.5 --delta 0.0 --seed 10271264485487787535 --batch-size 1024 --max-batches 0 --outdir solutions

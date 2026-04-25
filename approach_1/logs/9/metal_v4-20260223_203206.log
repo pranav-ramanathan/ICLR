@@ -1,0 +1,56 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 296 | Packed points: 1140 | Max len: 9 | Triple-equiv: 2712 | 0.001s
+  Collinearity normalization: mean-incidence | incidence mean=100.444, min=84.000, max=152.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+  density target enabled: δ>0. Consider using --beta 0.0 to avoid double-driving density.
+======================================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)
+  z-logit state + sigmoid(x) + optional smooth density target
+======================================================================
+n=9, target=18 | α=10.000, β=1.000, γ=4.500, δ=1.500
+Max: 5000 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 17780521160647900443
+----------------------------------------------------------------------
+Lines: 296 | Packed points: 1140 | max line len: 9 | triple-equivalent terms: 2712
+Collinearity normalization: mean-incidence
+State dim: 81
+----------------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+----------------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 1024 tried | 134.3 traj/s
+[Batch 2/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 2048 tried | 135.2 traj/s
+[Batch 3/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 3072 tried | 135.8 traj/s
+[Batch 4/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 4096 tried | 136.2 traj/s
+[Batch 5/5] Launching 904 trajectories on GPU...
+  Best violations: 1 | 5000 tried | 133.2 traj/s
+----------------------------------------------------------------------
+NO SOLUTION FOUND
+Time: 37.54s | Tried: 5000 | Best: 1 viols | Rate: 133.2/s
+
+Violation distribution:
+   1 violations:     9 ( 0.18%) 
+   2 violations:    68 ( 1.36%) #
+   3 violations:   327 ( 6.54%) ###
+   4 violations:   678 (13.56%) #######
+   5 violations:   915 (18.30%) #########
+   6 violations:   992 (19.84%) ##########
+   7 violations:   795 (15.90%) ########
+   8 violations:   541 (10.82%) #####
+   9 violations:   316 ( 6.32%) ###
+  10 violations:   173 ( 3.46%) ##
+  11 violations:    97 ( 1.94%) #
+  12 violations:    49 ( 0.98%) 
+  13 violations:    18 ( 0.36%) 
+  14 violations:     8 ( 0.16%) 
+  15 violations:    10 ( 0.20%) 
+  16 violations:     3 ( 0.06%) 
+  17 violations:     1 ( 0.02%) 

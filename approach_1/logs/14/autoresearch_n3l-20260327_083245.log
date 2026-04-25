@@ -1,0 +1,66 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 1582 | Packed points: 6156 | Max len: 14 | Triple-equiv: 21012 | 0.003s
+  Collinearity normalization: mean-incidence | incidence mean=321.612, min=264.000, max=440.000
+Coefficient selection:
+  mode=density | base α=15.998, γ=4.500
+  density stats: avg triples/var=321.612, col-scale=6.5635
+============================================================
+N3L AutoResearch — Metal GPU (autoresearch_n3l)
+============================================================
+n=14, target=28 | α=15.998, β=1.0, γ=4.500
+Max: 9999 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 10068825954866204232
+------------------------------------------------------------
+Lines: 1582 | Packed points: 6156 | max line len: 14 | triple-equivalent terms: 21012
+Collinearity normalization: mean-incidence
+State dim: 196
+------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+------------------------------------------------------------
+[Batch 1/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 1024 tried | 37.6 traj/s
+[Batch 2/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 2048 tried | 37.7 traj/s
+[Batch 3/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 3072 tried | 37.7 traj/s
+[Batch 4/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 4096 tried | 37.8 traj/s
+[Batch 5/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 5120 tried | 37.8 traj/s
+[Batch 6/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 6144 tried | 37.8 traj/s
+[Batch 7/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 7168 tried | 37.8 traj/s
+[Batch 8/8] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 8192 tried | 37.8 traj/s
+------------------------------------------------------------
+NO SOLUTION FOUND
+Time: 216.81s | Tried: 8192 | Best: 1 viols | Rate: 37.8/s
+
+Violation distribution:
+   1 violations:    36 ( 0.44%) 
+   2 violations:   222 ( 2.71%) #
+   3 violations:  7067 (86.27%) ########################################
+   4 violations:   200 ( 2.44%) #
+   5 violations:   168 ( 2.05%) #
+   6 violations:   135 ( 1.65%) #
+   7 violations:    83 ( 1.01%) #
+   8 violations:    59 ( 0.72%) 
+   9 violations:    56 ( 0.68%) 
+  10 violations:    51 ( 0.62%) 
+  11 violations:    46 ( 0.56%) 
+  12 violations:    23 ( 0.28%) 
+  13 violations:    15 ( 0.18%) 
+  14 violations:    11 ( 0.13%) 
+  15 violations:     1 ( 0.01%) 
+  17 violations:     3 ( 0.04%) 
+  18 violations:     7 ( 0.09%) 
+  19 violations:     2 ( 0.02%) 
+  20 violations:     2 ( 0.02%) 
+  21 violations:     1 ( 0.01%) 
+  27 violations:     1 ( 0.01%) 
+  32 violations:     2 ( 0.02%) 
+  37 violations:     1 ( 0.01%) 

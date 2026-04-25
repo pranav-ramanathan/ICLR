@@ -1,0 +1,66 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 5524 | Packed points: 21228 | Max len: 19 | Triple-equiv: 83640 | 0.011s
+  Collinearity normalization: mean-incidence (power=0.500) | incidence mean=695.069, min=568.000, max=980.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.000
+  normalized mode active with col-normalization=mean-incidence
+  overrides applied -> α=7.500, γ=4.000
+============================================================
+N3L AutoResearch — Metal GPU (autoresearch_n3l)
+============================================================
+n=19, target=38 | α=7.500, β=1.0, γ=4.000
+Max: 1024 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 7082469979483937843
+Batch offset: 0
+Integrator: rk4
+Alpha ramp start: 1.0000
+Mean-line weight: 0.0000
+Cardinality weight: 0.0000
+Init beta shape scale/floor: 3.0000 / 0.5000
+------------------------------------------------------------
+Lines: 5524 | Packed points: 21228 | max line len: 19 | triple-equivalent terms: 83640
+Collinearity normalization: mean-incidence (power=0.500)
+State dim: 361
+------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+------------------------------------------------------------
+[Batch 1/1] Launching 1024 trajectories on GPU...
+  Best violations: 2 | 1024 tried | 10.6 traj/s
+------------------------------------------------------------
+NO SOLUTION FOUND
+Time: 96.79s | Tried: 1024 | Best: 2 viols | Rate: 10.6/s
+
+Violation distribution:
+   2 violations:     8 ( 0.78%) 
+   3 violations:    20 ( 1.95%) #
+   4 violations:    33 ( 3.22%) ##
+   5 violations:    45 ( 4.39%) ##
+   6 violations:    60 ( 5.86%) ###
+   7 violations:    46 ( 4.49%) ##
+   8 violations:    48 ( 4.69%) ##
+   9 violations:    47 ( 4.59%) ##
+  10 violations:    31 ( 3.03%) ##
+  11 violations:    26 ( 2.54%) #
+  12 violations:    17 ( 1.66%) #
+  13 violations:    18 ( 1.76%) #
+  14 violations:    11 ( 1.07%) #
+  15 violations:     3 ( 0.29%) 
+  16 violations:     2 ( 0.20%) 
+  18 violations:     4 ( 0.39%) 
+  19 violations:     1 ( 0.10%) 
+  20 violations:   584 (57.03%) #############################
+  22 violations:     2 ( 0.20%) 
+  23 violations:     1 ( 0.10%) 
+  24 violations:     4 ( 0.39%) 
+  25 violations:     1 ( 0.10%) 
+  26 violations:     1 ( 0.10%) 
+  27 violations:     3 ( 0.29%) 
+  29 violations:     1 ( 0.10%) 
+  31 violations:     1 ( 0.10%) 
+  32 violations:     3 ( 0.29%) 
+  33 violations:     1 ( 0.10%) 
+  34 violations:     1 ( 0.10%) 
+  35 violations:     1 ( 0.10%) 

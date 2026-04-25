@@ -1,3 +1,25 @@
+#!/usr/bin/env julia
+#=
+N3L Pure Gradient Flow — Metal GPU Accelerated (Line-Based RK4, v4)
+===================================================================
+v4 changes vs v3:
+  - State is unconstrained logits z ∈ ℝ^N stored in `state` (no hard clamping).
+  - Physical occupancy values are x = sigmoid(z) ∈ (0,1)^N computed in-kernel.
+  - Optional smooth density target term:
+        E_dens = (δ/2) * (sum(x) - target_mass)^2
+    implemented as a uniform drift in x-space:
+        -δ*(sum(x) - target_mass)
+  - Dynamics are integrated in z-space with a stabilising gate:
+        dz/dt = x(1-x) * f_x(x)
+    where f_x is the same RHS you had in v3 (β push, γ binariser poly, α line penalty),
+    plus density term if δ>0.
+
+Evaluation stays identical: after integration, convert z->x on CPU, take top-k to get
+exactly 2n points, then count exact line violations.
+
+NOTE: RK4 scratch buffers use global device memory for Metal GPU compatibility.
+=#
+
 using Metal
 using KernelAbstractions
 using Random
@@ -5,8 +27,6 @@ using Printf
 using Dates
 using ArgParse
 include("logging_utils.jl")
-
-const MAX_STATE_DIM = 1024  # kernel private scratch limit (supports n <= 32)
 
 # ============================================================================
 # Deterministic RNG Helpers
@@ -20,6 +40,10 @@ const MAX_STATE_DIM = 1024  # kernel private scratch limit (supports n <= 32)
     return z ⊻ (z >> 31)
 end
 
+# ============================================================================
+# Top-k Mask Helper (CPU)
+# ============================================================================
+
 function topk_mask(x::AbstractVector{<:Real}, k::Int)
     idx = partialsortperm(x, 1:k; rev=true)
     m = falses(length(x))
@@ -29,6 +53,10 @@ function topk_mask(x::AbstractVector{<:Real}, k::Int)
     return BitVector(m)
 end
 
+# ============================================================================
+# Configuration
+# ============================================================================
+
 Base.@kwdef struct Config
     n::Int
     R::Int = 5000
@@ -37,6 +65,13 @@ Base.@kwdef struct Config
     α::Float32 = 10.0f0
     β::Float32 = 1.0f0
     γ::Float32 = 4.5f0
+    δ::Float32 = 0.0f0   # NEW: smooth density target strength (0 disables)
+end
+
+@inline function legacy_coefficients(n::Int)
+    α = n <= 10 ? Float32(10.0 * (n / 6)) : 40.0f0
+    γ = n <= 10 ? 5.0f0 : 15.0f0
+    return α, γ
 end
 
 function density_coefficients(n::Int, line_offsets::Vector{Int32})
@@ -46,7 +81,6 @@ function density_coefficients(n::Int, line_offsets::Vector{Int32})
     triple_incidence_sum = 0.0
     @inbounds for l in 1:L
         len = Int(line_offsets[l + 1] - line_offsets[l])
-        # Sum_i C(len-1,2) over points on this line.
         triple_incidence_sum += len * ((len - 1) * (len - 2) / 2)
     end
 
@@ -54,11 +88,8 @@ function density_coefficients(n::Int, line_offsets::Vector{Int32})
     target_density = 2.0 / n
     col_scale = avg_triples_per_var * target_density * target_density
 
-    # Empirical scaling from metal runs n=10..16:
-    # keep alpha moderate; very high alpha tends to freeze bad local minima.
     α = clamp(105.0 / max(col_scale, 1e-6), 10.0, 28.0)
 
-    # Strong gamma (>~10) was consistently harmful on metal for n>=14.
     γ = if n <= 16
         4.5
     else
@@ -71,11 +102,9 @@ end
 @inline function normalized_coefficients(n::Int, normalization_mode::String)
     norm_mode_l = lowercase(normalization_mode)
 
-    # With mean-incidence normalization, alpha can stay in a narrow range.
     α = if norm_mode_l == "mean-incidence"
         10.0f0
     else
-        # If normalization is disabled, fall back to a conservative alpha.
         n <= 16 ? 10.0f0 : 8.0f0
     end
 
@@ -98,7 +127,9 @@ function choose_coefficients(
     avg_triples_per_var = NaN
     col_scale = NaN
 
-    if mode_l == "density"
+    if mode_l == "legacy"
+        base_α, base_γ = legacy_coefficients(n)
+    elseif mode_l == "density"
         base_α, base_γ, avg_triples_per_var, col_scale = density_coefficients(n, line_offsets)
     elseif mode_l == "normalized"
         base_α, base_γ = normalized_coefficients(n, normalization_mode)
@@ -118,8 +149,8 @@ end
 
 function parse_cli_args(args)
     s = ArgParseSettings(
-        description = "N3L Gradient Flow — Metal GPU (Line-Based Custom Kernel v3)",
-        version = "4.0.0",
+        description = "N3L Gradient Flow — Metal GPU (Line-Based Custom Kernel v4, sigmoid logits + optional density target)",
+        version = "5.0.0",
         add_version = true
     )
 
@@ -146,6 +177,14 @@ function parse_cli_args(args)
         "--gamma"
             help = "Override gamma binary regularization"
             arg_type = Float64
+        "--delta"
+            help = "Smooth density target strength δ (0 disables). Suggested 0.05–0.2. If δ>0, consider setting β=0."
+            arg_type = Float64
+            default = 0.0
+        "--beta"
+            help = "Override beta density push (default 1.0). If using --delta, try --beta 0.0."
+            arg_type = Float64
+            default = 1.0
         "--coeff-mode"
             help = "Coefficient strategy when not overridden: normalized | legacy | density"
             arg_type = String
@@ -177,12 +216,15 @@ function parse_cli_args(args)
     return parse_args(args, s)
 end
 
+# ============================================================================
+# Precompute Collinear Lines (Exact Triple-Equivalent Representation)
+# ============================================================================
+
 @inline function normalize_direction(dx::Int, dy::Int)
     g = gcd(abs(dx), abs(dy))
     dx = div(dx, g)
     dy = div(dy, g)
 
-    # Canonical sign so each geometric line has one direction key.
     if dy < 0 || (dy == 0 && dx < 0)
         dx = -dx
         dy = -dy
@@ -191,7 +233,6 @@ end
 end
 
 function compute_lines(n::Int)
-    # Key: (dx, dy, c) where c = dy*x - dx*y for points on the line.
     line_sets = Dict{NTuple{3,Int32}, BitSet}()
 
     for x1 in 1:n, y1 in 1:n
@@ -210,7 +251,7 @@ function compute_lines(n::Int)
 
     keys_sorted = sort!(collect(keys(line_sets)))
 
-    line_offsets = Int32[1]  # CSR offsets, 1-based
+    line_offsets = Int32[1]
     line_points = Int32[]
 
     for key in keys_sorted
@@ -263,7 +304,6 @@ function compute_point_collinearity_scale(
         len = stop_idx - start_idx + 1
         len < 3 && continue
 
-        # Number of line-local pairs that combine with this point into triples.
         local_inc = (len - 1) * (len - 2) / 2
         for idx in start_idx:stop_idx
             p = Int(line_points[idx])
@@ -288,71 +328,54 @@ function compute_point_collinearity_scale(
     return scale, mean_inc, min_inc, max_inc, mode_l
 end
 
-@kernel function rk4_gradient_flow_lines_kernel!(
-    state,               # N × R matrix (Float32) — state, modified in-place
-    @Const(line_offsets),# (L+1) vector (Int32) CSR offsets
-    @Const(line_points), # packed point indices for all lines (Int32)
+# ============================================================================
+# GPU Kernel: RK4 Gradient Flow Integrator (Line-Based) — LOGIT STATE (v4)
+# ============================================================================
+# state stores z (logits). We compute x = sigmoid(z) inside.
+# We compute f_x(x) (same as v3, plus optional density term) and then integrate z:
+#   dz/dt = x(1-x) * f_x(x)
+#
+# This keeps x bounded in (0,1) without clamping, and makes the system friendlier
+# for later differentiable/UDE work.
+
+@inline function sigmoid(z::Float32)
+    return 1.0f0 / (1.0f0 + exp(-z))
+end
+
+@kernel function rk4_gradient_flow_lines_kernel_v4!(
+    state,                   # N × R matrix (Float32) — z logits, modified in-place
+    @Const(line_offsets),    # (L+1) vector (Int32) CSR offsets
+    @Const(line_points),     # packed point indices for all lines (Int32)
     @Const(point_col_scale), # N vector (Float32) pointwise collinearity scale
+    k_buf,                   # N × R scratch – slopes (global device memory)
+    acc_buf,                 # N × R scratch – RK4 accumulation (global device memory)
+    xtmp_buf,                # N × R scratch – sigmoid values (global device memory)
     α::Float32,
     β::Float32,
     γ::Float32,
+    δ::Float32,              # density target strength
+    target_mass::Float32,    # desired sum(x) (typically 2n)
     dt::Float32,
     nsteps::Int32,
-    N::Int32,            # state dimension (n^2)
-    L::Int32             # number of lines
+    N::Int32,
+    L::Int32
 )
     traj = @index(Global, Linear)
 
-    # Temporary arrays in private memory.
-    k1 = @private Float32 (MAX_STATE_DIM,)
-    k2 = @private Float32 (MAX_STATE_DIM,)
-    k3 = @private Float32 (MAX_STATE_DIM,)
-    k4 = @private Float32 (MAX_STATE_DIM,)
-    xtmp = @private Float32 (MAX_STATE_DIM,)
-
     for step in Int32(1):nsteps
-        # ---- k1 = f(x) ----
-        for i in Int32(1):N
-            xi = state[i, traj]
-            @inbounds k1[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
-        end
 
-        for l in Int32(1):L
-            start_idx = @inbounds line_offsets[l]
-            stop_idx = @inbounds line_offsets[l + Int32(1)] - Int32(1)
-
-            s1 = 0.0f0
-            s2 = 0.0f0
-            for idx in start_idx:stop_idx
-                p = @inbounds line_points[idx]
-                x = state[p, traj]
-                s1 += x
-                s2 += x * x
-            end
-
-            for idx in start_idx:stop_idx
-                p = @inbounds line_points[idx]
-                xi = state[p, traj]
-                s1o = s1 - xi
-                s2o = s2 - xi * xi
-                pair_sum = 0.5f0 * (s1o * s1o - s2o)
-                scale = @inbounds point_col_scale[p]
-                @inbounds k1[p] -= α * scale * pair_sum
-            end
-        end
-
-        # ---- k2 = f(x + dt/2 * k1) ----
         half_dt = dt * 0.5f0
-        for i in Int32(1):N
-            @inbounds begin
-                xi_new = state[i, traj] + half_dt * k1[i]
-                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
-            end
-        end
 
+        # =========================
+        # Stage 1: k = f(state[:,traj])
+        # =========================
+        sumx = 0.0f0
         for i in Int32(1):N
-            xi = @inbounds xtmp[i]
-            @inbounds k2[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            zi = state[i, traj]
+            xi = sigmoid(zi)
+            xtmp_buf[i, traj] = xi
+            sumx += xi
+            @inbounds k_buf[i, traj] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
 
         for l in Int32(1):L
@@ -363,33 +386,40 @@ end
             s2 = 0.0f0
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                x = @inbounds xtmp[p]
+                x = @inbounds xtmp_buf[p, traj]
                 s1 += x
                 s2 += x * x
             end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                xi = @inbounds xtmp[p]
+                xi = @inbounds xtmp_buf[p, traj]
                 s1o = s1 - xi
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k2[p] -= α * scale * pair_sum
+                @inbounds k_buf[p, traj] -= α * scale * pair_sum
             end
         end
 
-        # ---- k3 = f(x + dt/2 * k2) ----
+        dens_grad = δ * (sumx - target_mass)
         for i in Int32(1):N
-            @inbounds begin
-                xi_new = state[i, traj] + half_dt * k2[i]
-                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
-            end
+            xi = @inbounds xtmp_buf[i, traj]
+            gate = xi * (1.0f0 - xi)
+            @inbounds k_buf[i, traj] = gate * (k_buf[i, traj] - dens_grad)
+            @inbounds acc_buf[i, traj] = k_buf[i, traj] / 6.0f0           # acc = k1/6
         end
 
+        # =========================
+        # Stage 2: k = f(z + dt/2 * k1)
+        # =========================
+        sumx = 0.0f0
         for i in Int32(1):N
-            xi = @inbounds xtmp[i]
-            @inbounds k3[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            z_new = state[i, traj] + half_dt * @inbounds k_buf[i, traj]   # read k1
+            xi = sigmoid(z_new)
+            xtmp_buf[i, traj] = xi
+            sumx += xi
+            @inbounds k_buf[i, traj] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
 
         for l in Int32(1):L
@@ -400,33 +430,40 @@ end
             s2 = 0.0f0
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                x = @inbounds xtmp[p]
+                x = @inbounds xtmp_buf[p, traj]
                 s1 += x
                 s2 += x * x
             end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                xi = @inbounds xtmp[p]
+                xi = @inbounds xtmp_buf[p, traj]
                 s1o = s1 - xi
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k3[p] -= α * scale * pair_sum
+                @inbounds k_buf[p, traj] -= α * scale * pair_sum
             end
         end
 
-        # ---- k4 = f(x + dt * k3) ----
+        dens_grad = δ * (sumx - target_mass)
         for i in Int32(1):N
-            @inbounds begin
-                xi_new = state[i, traj] + dt * k3[i]
-                xtmp[i] = min(1.0f0, max(0.0f0, xi_new))
-            end
+            xi = @inbounds xtmp_buf[i, traj]
+            gate = xi * (1.0f0 - xi)
+            @inbounds k_buf[i, traj] = gate * (k_buf[i, traj] - dens_grad)
+            @inbounds acc_buf[i, traj] += k_buf[i, traj] / 3.0f0          # acc += k2/3
         end
 
+        # =========================
+        # Stage 3: k = f(z + dt/2 * k2)
+        # =========================
+        sumx = 0.0f0
         for i in Int32(1):N
-            xi = @inbounds xtmp[i]
-            @inbounds k4[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            z_new = state[i, traj] + half_dt * @inbounds k_buf[i, traj]   # read k2
+            xi = sigmoid(z_new)
+            xtmp_buf[i, traj] = xi
+            sumx += xi
+            @inbounds k_buf[i, traj] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
 
         for l in Int32(1):L
@@ -437,58 +474,115 @@ end
             s2 = 0.0f0
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                x = @inbounds xtmp[p]
+                x = @inbounds xtmp_buf[p, traj]
                 s1 += x
                 s2 += x * x
             end
 
             for idx in start_idx:stop_idx
                 p = @inbounds line_points[idx]
-                xi = @inbounds xtmp[p]
+                xi = @inbounds xtmp_buf[p, traj]
                 s1o = s1 - xi
                 s2o = s2 - xi * xi
                 pair_sum = 0.5f0 * (s1o * s1o - s2o)
                 scale = @inbounds point_col_scale[p]
-                @inbounds k4[p] -= α * scale * pair_sum
+                @inbounds k_buf[p, traj] -= α * scale * pair_sum
             end
         end
 
-        # ---- RK4 update + box constraint [0, 1] ----
-        sixth_dt = dt / 6.0f0
+        dens_grad = δ * (sumx - target_mass)
         for i in Int32(1):N
-            @inbounds begin
-                xnew = state[i, traj] + sixth_dt * (k1[i] + 2.0f0 * k2[i] + 2.0f0 * k3[i] + k4[i])
-                state[i, traj] = min(1.0f0, max(0.0f0, xnew))
+            xi = @inbounds xtmp_buf[i, traj]
+            gate = xi * (1.0f0 - xi)
+            @inbounds k_buf[i, traj] = gate * (k_buf[i, traj] - dens_grad)
+            @inbounds acc_buf[i, traj] += k_buf[i, traj] / 3.0f0          # acc += k3/3
+        end
+
+        # =========================
+        # Stage 4: k = f(z + dt * k3)
+        # =========================
+        sumx = 0.0f0
+        for i in Int32(1):N
+            z_new = state[i, traj] + dt * @inbounds k_buf[i, traj]        # read k3
+            xi = sigmoid(z_new)
+            xtmp_buf[i, traj] = xi
+            sumx += xi
+            @inbounds k_buf[i, traj] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+        end
+
+        for l in Int32(1):L
+            start_idx = @inbounds line_offsets[l]
+            stop_idx = @inbounds line_offsets[l + Int32(1)] - Int32(1)
+
+            s1 = 0.0f0
+            s2 = 0.0f0
+            for idx in start_idx:stop_idx
+                p = @inbounds line_points[idx]
+                x = @inbounds xtmp_buf[p, traj]
+                s1 += x
+                s2 += x * x
             end
+
+            for idx in start_idx:stop_idx
+                p = @inbounds line_points[idx]
+                xi = @inbounds xtmp_buf[p, traj]
+                s1o = s1 - xi
+                s2o = s2 - xi * xi
+                pair_sum = 0.5f0 * (s1o * s1o - s2o)
+                scale = @inbounds point_col_scale[p]
+                @inbounds k_buf[p, traj] -= α * scale * pair_sum
+            end
+        end
+
+        dens_grad = δ * (sumx - target_mass)
+        for i in Int32(1):N
+            xi = @inbounds xtmp_buf[i, traj]
+            gate = xi * (1.0f0 - xi)
+            @inbounds k_buf[i, traj] = gate * (k_buf[i, traj] - dens_grad)
+            @inbounds acc_buf[i, traj] += k_buf[i, traj] / 6.0f0           # acc += k4/6
+        end
+
+        # =========================
+        # RK4 update: state += dt * (k1/6 + k2/3 + k3/3 + k4/6)
+        # =========================
+        for i in Int32(1):N
+            @inbounds state[i, traj] = state[i, traj] + dt * acc_buf[i, traj]
         end
     end
 end
 
 # ============================================================================
-# Biased Initial Conditions (CPU, then transfer to GPU)
+# Biased Initial Conditions (CPU) -> logits z, then transfer to GPU
 # ============================================================================
 
-function generate_initial_conditions(n::Int, R::Int, seed::UInt64)
+@inline function logit(x::Float32)
+    eps = 1f-6
+    x = min(1.0f0 - eps, max(eps, x))
+    return log(x / (1.0f0 - x))
+end
+
+function generate_initial_conditions_z(n::Int, R::Int, seed::UInt64)
     N = n * n
     target_density = Float32(2 * n) / Float32(N)
     a = max(0.5f0, 2.0f0 * target_density)
     b = max(0.5f0, 2.0f0 * (1.0f0 - target_density))
 
-    state = Matrix{Float32}(undef, N, R)
+    z = Matrix{Float32}(undef, N, R)
     for traj in 1:R
         traj_seed = splitmix64(seed ⊻ UInt64(n) ⊻ (UInt64(traj) << 1))
         rng = Xoshiro(traj_seed)
         for i in 1:N
             u = Float32(rand(rng))^(1.0f0 / a)
             v = Float32(rand(rng))^(1.0f0 / b)
-            state[i, traj] = u / (u + v)
+            x0 = u / (u + v)      # (0,1)
+            z[i, traj] = logit(x0)
         end
     end
-    return state
+    return z
 end
 
 # ============================================================================
-# Validation (CPU, line-based)
+# Validation (CPU, line-based) — still exact on binarised top-k mask
 # ============================================================================
 
 function count_violations_lines(x_bin::BitVector, line_offsets::Vector{Int32}, line_points::Vector{Int32})
@@ -530,43 +624,43 @@ function solve_metal(
     N = Int32(n * n)
     L = Int32(length(line_offsets_cpu) - 1)
     target = 2 * n
+    target_mass = Float32(target)
     nsteps = Int32(max(1, floor(Int, cfg.T / cfg.dt)))
     effective_T = Float32(nsteps) * cfg.dt
 
-    if Int(N) > MAX_STATE_DIM
-        println("ERROR: n^2=$(Int(N)) exceeds MAX_STATE_DIM=$MAX_STATE_DIM in kernel scratch memory.")
-        println("       Increase MAX_STATE_DIM (with performance tradeoff) or reduce n.")
-        return false, nothing, 0.0, Dict(:success => 0, :tried => 0), seed
-    end
-
     line_count, packed_points, max_line_len, triples_equiv = line_stats(line_offsets_cpu)
 
-    verbose && println("="^60)
-    verbose && println("N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v3)")
-    verbose && println("="^60)
-    verbose && @printf("n=%d, target=%d | α=%.3f, β=%.1f, γ=%.3f\n", n, target, cfg.α, cfg.β, cfg.γ)
+    verbose && println("="^70)
+    verbose && println("N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)")
+    verbose && println("  z-logit state + sigmoid(x) + optional smooth density target")
+    verbose && println("="^70)
+    verbose && @printf("n=%d, target=%d | α=%.3f, β=%.3f, γ=%.3f, δ=%.3f\n", n, target, cfg.α, cfg.β, cfg.γ, cfg.δ)
     verbose && @printf("Max: %d traj, T=%.3fs (effective %.3fs), dt=%.4f, steps=%d\n",
                        cfg.R, cfg.T, effective_T, cfg.dt, nsteps)
     verbose && @printf("Batch size: %d | Seed: %d\n", batch_size, seed)
-    verbose && println("-"^60)
+    verbose && println("-"^70)
     verbose && @printf("Lines: %d | Packed points: %d | max line len: %d | triple-equivalent terms: %d\n",
                        line_count, packed_points, max_line_len, triples_equiv)
     verbose && @printf("Collinearity normalization: %s\n", col_normalization)
     verbose && @printf("State dim: %d\n", N)
-    verbose && println("-"^60)
+    verbose && println("-"^70)
 
     d_line_offsets = MtlArray(line_offsets_cpu)
     d_line_points = MtlArray(line_points_cpu)
     d_point_col_scale = MtlArray(point_col_scale_cpu)
 
     backend = Metal.MetalBackend()
-    kern = rk4_gradient_flow_lines_kernel!(backend, 64)
+    kern = rk4_gradient_flow_lines_kernel_v4!(backend, 64)
 
     verbose && print("Warming up Metal GPU (compiling kernel)...")
     try
         warmup_state = MtlArray(rand(Float32, N, 2))
+        warmup_k    = MtlArray(zeros(Float32, N, 2))
+        warmup_acc  = MtlArray(zeros(Float32, N, 2))
+        warmup_xtmp = MtlArray(zeros(Float32, N, 2))
         kern(warmup_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
+             warmup_k, warmup_acc, warmup_xtmp,
+             cfg.α, cfg.β, cfg.γ, cfg.δ, target_mass, cfg.dt, Int32(1), N, L;
              ndrange=2)
         KernelAbstractions.synchronize(backend)
         verbose && println("\n  ✓ Metal warmup OK")
@@ -575,7 +669,7 @@ function solve_metal(
         verbose && println("  This is a fatal error — kernel cannot compile.")
         return false, nothing, 0.0, Dict(:success => 0, :tried => 0), seed
     end
-    verbose && println("-"^60)
+    verbose && println("-"^70)
 
     total_tried = 0
     total_batches = cld(cfg.R, batch_size)
@@ -592,6 +686,11 @@ function solve_metal(
 
     start_time = time()
 
+    # Pre-allocate global device scratch buffers for kernel
+    d_k_buf    = MtlArray(zeros(Float32, N, batch_size))
+    d_acc_buf  = MtlArray(zeros(Float32, N, batch_size))
+    d_xtmp_buf = MtlArray(zeros(Float32, N, batch_size))
+
     for batch_idx in 1:total_batches
         this_batch = min(batch_size, total_traj - total_tried)
         this_batch <= 0 && break
@@ -600,27 +699,33 @@ function solve_metal(
                            batch_idx, total_batches, this_batch)
 
         batch_seed = splitmix64(seed ⊻ UInt64(batch_idx) ⊻ (UInt64(0xBA7C4) << 16))
-        ic_cpu = generate_initial_conditions(n, this_batch, batch_seed)
+        ic_cpu = generate_initial_conditions_z(n, this_batch, batch_seed)
         d_state = MtlArray(ic_cpu)
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
-             cfg.α, cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
+             d_k_buf, d_acc_buf, d_xtmp_buf,
+             cfg.α, cfg.β, cfg.γ, cfg.δ, target_mass, cfg.dt, nsteps, N, L;
              ndrange=this_batch)
         KernelAbstractions.synchronize(backend)
 
-        result_cpu = Array(d_state)
+        result_cpu = Array(d_state)  # z logits
 
         batch_best = typemax(Int)
         for traj in 1:this_batch
-            x_final = @view result_cpu[:, traj]
+            z_final = @view result_cpu[:, traj]
+
+            # convert z -> x on CPU for top-k evaluation
+            x_final = Vector{Float32}(undef, length(z_final))
+            @inbounds for i in 1:length(z_final)
+                zi = z_final[i]
+                x_final[i] = 1.0f0 / (1.0f0 + exp(-zi))
+            end
+
             x_bin = topk_mask(x_final, target)
             viols = count_violations_lines(x_bin, line_offsets_cpu, line_points_cpu)
 
             violation_histogram[viols] = get(violation_histogram, viols, 0) + 1
-
-            if viols < batch_best
-                batch_best = viols
-            end
+            batch_best = min(batch_best, viols)
 
             if viols == 0 && !solution_found
                 solution_found = true
@@ -632,10 +737,7 @@ function solve_metal(
         end
 
         total_tried += this_batch
-
-        if batch_best < best_viols
-            best_viols = batch_best
-        end
+        best_viols = min(best_viols, batch_best)
 
         elapsed = time() - start_time
         rate = total_tried / elapsed
@@ -647,7 +749,7 @@ function solve_metal(
     end
 
     elapsed = time() - start_time
-    verbose && println("-"^60)
+    verbose && println("-"^70)
 
     if solution_found
         verbose && println("SUCCESS")
@@ -668,7 +770,7 @@ function solve_metal(
         verbose && println("\nSolution:")
         print_grid(solution_grid)
         save_solution(
-            n, solution_grid, solution_traj_id, cfg.R, cfg.T, seed, cfg.α, cfg.γ, outdir;
+            n, solution_grid, solution_traj_id, cfg.R, cfg.T, seed, cfg.α, cfg.β, cfg.γ, cfg.δ, outdir;
             col_normalization=col_normalization
         )
 
@@ -707,11 +809,11 @@ function print_grid(grid)
     end
 end
 
-function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normalization::String="mean-incidence")
+function save_solution(n, grid, traj_id, R, T, seed, α, β, γ, δ, outdir; col_normalization::String="mean-incidence")
     timestamp = Dates.format(now(), "yyyymmdd_HHMMSS")
     dir = "$(outdir)/$(n)"
     mkpath(dir)
-    filename = "$(dir)/sol_UDE_$(timestamp)_traj$(traj_id).txt"
+    filename = "$(dir)/sol_metal_v4_$(timestamp)_traj$(traj_id).txt"
 
     open(filename, "w") do io
         println(io, "# n=$(n)")
@@ -720,8 +822,8 @@ function save_solution(n, grid, traj_id, R, T, seed, α, γ, outdir; col_normali
         println(io, "# R=$(R)")
         println(io, "# T=$(T)")
         println(io, "# seed=$(seed)")
-        println(io, "# α=$(α), β=1.0, γ=$(γ)")
-        println(io, "# method=UDE Line-Based Custom RK4 Kernel")
+        println(io, "# α=$(α), β=$(β), γ=$(γ), δ=$(δ)")
+        println(io, "# method=Metal GPU Line-Based Custom RK4 Kernel (v4: logits+sigmoid+density)")
         println(io, "# col_normalization=$(col_normalization)")
         println(io, "# timestamp=$(Dates.format(now(UTC), "yyyy-mm-ddTHH:MM:SSZ"))")
         println(io, "#")
@@ -826,6 +928,8 @@ function main()
 
     alpha_override = args["alpha"]
     gamma_override = args["gamma"]
+    δ = Float32(args["delta"])
+    β = Float32(args["beta"])
 
     α, γ, base_α, base_γ, mode_l, avg_triples_per_var, col_scale = choose_coefficients(
         n,
@@ -852,9 +956,12 @@ function main()
         if !isnothing(alpha_override) || !isnothing(gamma_override)
             @printf("  overrides applied -> α=%.3f, γ=%.3f\n", α, γ)
         end
+        if δ > 0
+            println("  density target enabled: δ>0. Consider using --beta 0.0 to avoid double-driving density.")
+        end
     end
 
-    cfg = Config(n=n, R=R, T=T, dt=dt, α=α, γ=γ)
+    cfg = Config(n=n, R=R, T=T, dt=dt, α=α, β=β, γ=γ, δ=δ)
 
     success, grid, elapsed, stats, used_seed = solve_metal(
         cfg,
@@ -872,14 +979,14 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --gamma $(cfg.γ) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --alpha $(cfg.α) --beta $(cfg.β) --gamma $(cfg.γ) --delta $(cfg.δ) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --outdir $(outdir)")
     end
 
     return success ? 0 : 1
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
-    exit(run_with_terminal_log("UDE", ARGS) do
+    exit(run_with_terminal_log("metal_v4", ARGS) do
         main()
     end)
 end

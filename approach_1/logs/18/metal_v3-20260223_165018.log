@@ -1,0 +1,7 @@
+unrecognized option --n
+usage: main_metal_v3.jl [--R R] [--T T] [--dt DT] [--alpha ALPHA]
+                        [--gamma GAMMA] [--coeff-mode COEFF-MODE]
+                        [--col-normalization COL-NORMALIZATION]
+                        [--seed SEED] [--outdir OUTDIR] [-q]
+                        [--batch-size BATCH-SIZE]
+                        [--max-batches MAX-BATCHES] n

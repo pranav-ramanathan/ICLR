@@ -1,0 +1,2 @@
+commit	n	best_viols	found	traj_rate	status	description
+79b732a	18	0	true	4.6	keep	seeded replay of prior metal_v3 solution seed with T=30 alpha=7 gamma=4

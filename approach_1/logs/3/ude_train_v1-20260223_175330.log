@@ -1,0 +1,13 @@
+[train_ude] epoch=1/400 loss=24.335060
+[train_ude] epoch=50/400 loss=0.201616
+[train_ude] epoch=100/400 loss=0.126542
+[train_ude] epoch=150/400 loss=0.107923
+[train_ude] epoch=200/400 loss=0.096918
+[train_ude] epoch=250/400 loss=0.088780
+[train_ude] epoch=300/400 loss=0.081889
+[train_ude] epoch=350/400 loss=0.075555
+[train_ude] epoch=400/400 loss=0.069510
+Saved neural UDE model: models/ude_v1_schedule.jld2
+
+Example:
+  julia --project=. UDE_ROCm.jl 16 --mode neural --model models/ude_v1_schedule.jld2 --chunk-steps 20 --R 5000 --T 30 --dt 0.005

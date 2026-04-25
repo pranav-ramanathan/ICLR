@@ -1,0 +1,42 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 8 | Packed points: 24 | Max len: 3 | Triple-equiv: 8 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=2.667, min=2.000, max=4.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+============================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v3)
+============================================================
+n=3, target=6 | α=10.000, β=1.0, γ=4.500
+Max: 5000 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 17719459976201365228
+------------------------------------------------------------
+Lines: 8 | Packed points: 24 | max line len: 3 | triple-equivalent terms: 8
+Collinearity normalization: mean-incidence
+State dim: 9
+------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+  SOLUTION! batch=1, traj=7, time=0.28s
+  Best violations: 0 | 1024 tried | 2977.0 traj/s
+------------------------------------------------------------
+SUCCESS
+Time: 0.34s | Tried: 1024/5000 (20.5%) | Rate: 2976.6/s
+
+Violation distribution:
+   0 violations:   183 (17.87%) #########
+   1 violations:   369 (36.04%) ##################
+   2 violations:   472 (46.09%) #######################
+
+Solution:
+  ● ● · 
+  ● · ● 
+  · ● ● 
+  Saved: solutions/3/sol_metal_v3_20260223_182942_traj7.txt
+
+Reproduce exact solution:
+julia --project=. main_metal_v3.jl 3 --R 5000 --T 10.0 --dt 0.005 --coeff-mode normalized --col-normalization mean-incidence --alpha 10.0 --gamma 4.5 --seed 17719459976201365228 --batch-size 1024 --max-batches 0 --outdir solutions

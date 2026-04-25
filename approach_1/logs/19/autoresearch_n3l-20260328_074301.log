@@ -1,0 +1,18 @@
+unrecognized option --n
+usage: autoresearch_n3l.jl [--R R] [--T T] [--dt DT]
+                        [--integrator INTEGRATOR] [--alpha ALPHA]
+                        [--gamma GAMMA]
+                        [--mean-line-weight MEAN-LINE-WEIGHT]
+                        [--alpha-ramp-start ALPHA-RAMP-START]
+                        [--cardinality-weight CARDINALITY-WEIGHT]
+                        [--coeff-mode COEFF-MODE]
+                        [--col-normalization COL-NORMALIZATION]
+                        [--col-normalization-power COL-NORMALIZATION-POWER]
+                        [--seed SEED]
+                        [--init-shape-scale INIT-SHAPE-SCALE]
+                        [--init-shape-floor INIT-SHAPE-FLOOR]
+                        [--init-shape-scale-jitter INIT-SHAPE-SCALE-JITTER]
+                        [--outdir OUTDIR] [-q]
+                        [--batch-size BATCH-SIZE]
+                        [--max-batches MAX-BATCHES]
+                        [--batch-offset BATCH-OFFSET] n

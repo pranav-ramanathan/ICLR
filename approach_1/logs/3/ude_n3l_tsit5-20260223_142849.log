@@ -1,0 +1,36 @@
+Precomputing lines...
+  Lines: 8 | Packed points: 24 | Max len: 3 | Triple-equiv: 8 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=2.667, min=2.000, max=4.000
+  Schedule bounds α:[2.000, 24.000] γ:[1.000, 12.000] η:[0.050, 5.000]
+Fixed schedule fallback (no model provided):
+  mode=normalized | base α=5.000, γ=5.000
+  η fixed=1.000
+============================================================
+N3L UDE Solve — CPU Tsit5, Line-Based
+============================================================
+n=3, target=6 | R=200 | T=15.000 | check=0.100 | threads=8
+β=1.0 | tolerances: abstol=1.0e-06 reltol=1.0e-04
+Schedule mode: fixed coefficients
+  α=5.000, γ=5.000, η=1.000
+Seed: 13801571561737194381 | coeff-mode=normalized | col-normalization=mean-incidence
+============================================================
+[     3] NEW BEST: 1 viols (traj 126)
+
+SOLUTION! traj=151, time=1.35s, tried=2
+------------------------------------------------------------
+SUCCESS
+Time: 1.51s | Tried: 18/200 (9.0%) | Rate: 11.9/s
+
+Violation distribution:
+   0 violations:     3 (16.67%) ████████
+   1 violations:     5 (27.78%) ██████████████
+   2 violations:    10 (55.56%) ████████████████████████████
+
+Solution:
+  ● ● · 
+  ● · ● 
+  · ● ● 
+  Saved: solutions/3/sol_ude_tsit5_20260223_142852_traj151.txt
+
+Reproduce exact run:
+julia --project=. --threads=auto ude_n3l_tsit5.jl 3 --mode solve --R 200 --T 15.0 --check-interval 0.1 --col-normalization mean-incidence --seed 13801571561737194381

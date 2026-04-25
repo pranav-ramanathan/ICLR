@@ -1,0 +1,46 @@
+usage: autoresearch_n3l.jl [--R R] [--T T] [--dt DT]
+                        [--integrator INTEGRATOR] [--alpha ALPHA]
+                        [--gamma GAMMA]
+                        [--mean-line-weight MEAN-LINE-WEIGHT]
+                        [--alpha-ramp-start ALPHA-RAMP-START]
+                        [--cardinality-weight CARDINALITY-WEIGHT]
+                        [--coeff-mode COEFF-MODE]
+                        [--col-normalization COL-NORMALIZATION]
+                        [--col-normalization-power COL-NORMALIZATION-POWER]
+                        [--seed SEED]
+                        [--init-shape-scale INIT-SHAPE-SCALE]
+                        [--init-shape-floor INIT-SHAPE-FLOOR]
+                        [--init-shape-scale-jitter INIT-SHAPE-SCALE-JITTER]
+                        [--outdir OUTDIR] [-q]
+                        [--batch-size BATCH-SIZE]
+                        [--max-batches MAX-BATCHES]
+                        [--batch-offset BATCH-OFFSET] [--version] [-h]
+                        n
+
+N3L AutoResearch — Metal GPU (autoresearch_n3l)
+
+positional arguments:
+  n                     Board size (n x n grid) (type: Int64)
+
+optional arguments:
+  --R R                 Number of trajectories to try (type: Int64,
+                        default: 5000)
+  --T T                 Integration horizon (type: Float64, default:
+                        10.0)
+  --dt DT               Integrator timestep (type: Float64, default:
+                        0.005)
+  --integrator INTEGRATOR
+                        Integrator: rk4 | euler (default: "rk4")
+  --alpha ALPHA         Override alpha penalty coefficient (type:
+                        Float64)
+  --gamma GAMMA         Override gamma binary regularization (type:
+                        Float64)
+  --mean-line-weight MEAN-LINE-WEIGHT
+                        Weight on the mean line-violation signal
+                        (type: Float64, default: 0.0)
+  --alpha-ramp-start ALPHA-RAMP-START
+                        Initial alpha multiplier for linear ramp to
+                        1.0 (type: Float64, default: 1.0)
+  --cardinality-weight CARDINALITY-WEIGHT
+                        Weight on penalty keeping sum(x) near 2n
+                        (type: Float64, default: 0.0)

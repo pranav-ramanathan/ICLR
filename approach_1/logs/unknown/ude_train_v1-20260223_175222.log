@@ -1,0 +1,19 @@
+usage: train_ude.jl [--epochs EPOCHS] [--hidden HIDDEN]
+                    [--chunks CHUNKS] [--lr LR] [--seed SEED]
+                    [--n-min N-MIN] [--n-max N-MAX] [--out OUT] [-q]
+                    [-h]
+
+Train neural UDE v1 schedule model (ROCm deployment-compatible)
+
+optional arguments:
+  --epochs EPOCHS  (type: Int64, default: 400)
+  --hidden HIDDEN  (type: Int64, default: 64)
+  --chunks CHUNKS  (type: Int64, default: 16)
+  --lr LR          (type: Float64, default: 0.001)
+  --seed SEED      (type: UInt64, default: 0x0000000001352577)
+  --n-min N-MIN    (type: Int64, default: 8)
+  --n-max N-MAX    (type: Int64, default: 20)
+  --out OUT         (default: "models/ude_v1_schedule.jld2")
+  -q, --quiet
+  -h, --help       show this help message and exit
+

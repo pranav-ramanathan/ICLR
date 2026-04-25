@@ -1,0 +1,27 @@
+usage: UDE_metal.jl [--R R] [--T T] [--dt DT] [--alpha ALPHA]
+                    [--gamma GAMMA] [--rounds ROUNDS] [--seed SEED]
+                    [--batch-size BATCH-SIZE]
+                    [--max-batches MAX-BATCHES] [--outdir OUTDIR] [-q]
+                    [-h] n
+
+Adaptive UDE-lite Metal runner for N3L
+
+positional arguments:
+  n                     (type: Int64)
+
+optional arguments:
+  --R R                 (type: Int64, default: 5000)
+  --T T                 (type: Float64, default: 30.0)
+  --dt DT               (type: Float64, default: 0.005)
+  --alpha ALPHA         (type: Float64, default: 8.0)
+  --gamma GAMMA         (type: Float64, default: 4.0)
+  --rounds ROUNDS       (type: Int64, default: 6)
+  --seed SEED           (type: UInt64)
+  --batch-size BATCH-SIZE
+                        (type: Int64, default: 1024)
+  --max-batches MAX-BATCHES
+                        (type: Int64, default: 0)
+  --outdir OUTDIR        (default: "solutions")
+  -q, --quiet
+  -h, --help            show this help message and exit
+

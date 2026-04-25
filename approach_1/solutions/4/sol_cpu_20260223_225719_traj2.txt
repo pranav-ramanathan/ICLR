@@ -1,0 +1,26 @@
+# n=4
+# target=8
+# trajectory_id=2
+# R=5000
+# T=10.0
+# seed=7066027907749300706
+# α=10.0, β=1.0, γ=4.5
+# method=CPU OrdinaryDiffEq RK4
+# col_normalization=mean-incidence
+# timestamp=2026-02-23T22:57:19Z
+#
+# Grid (0/1):
+0 0 1 1
+1 1 0 0
+0 0 1 1
+1 1 0 0
+#
+# Coordinates (row, col):
+(1, 3)
+(1, 4)
+(2, 1)
+(2, 2)
+(3, 3)
+(3, 4)
+(4, 1)
+(4, 2)

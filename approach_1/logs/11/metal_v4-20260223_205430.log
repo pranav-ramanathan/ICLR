@@ -1,0 +1,56 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 628 | Packed points: 2452 | Max len: 11 | Triple-equiv: 6992 | 0.001s
+  Collinearity normalization: mean-incidence | incidence mean=173.355, min=146.000, max=236.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+  overrides applied -> α=17.500, γ=4.500
+  density target enabled: δ>0. Consider using --beta 0.0 to avoid double-driving density.
+======================================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)
+  z-logit state + sigmoid(x) + optional smooth density target
+======================================================================
+n=11, target=22 | α=17.500, β=1.000, γ=4.500, δ=5.000
+Max: 5000 traj, T=15.000s (effective 15.000s), dt=0.0050, steps=3000
+Batch size: 1024 | Seed: 7128591252893529119
+----------------------------------------------------------------------
+Lines: 628 | Packed points: 2452 | max line len: 11 | triple-equivalent terms: 6992
+Collinearity normalization: mean-incidence
+State dim: 121
+----------------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+----------------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+  Best violations: 2 | 1024 tried | 42.4 traj/s
+[Batch 2/5] Launching 1024 trajectories on GPU...
+  Best violations: 2 | 2048 tried | 42.6 traj/s
+[Batch 3/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 3072 tried | 42.9 traj/s
+[Batch 4/5] Launching 1024 trajectories on GPU...
+  Best violations: 1 | 4096 tried | 42.9 traj/s
+[Batch 5/5] Launching 904 trajectories on GPU...
+  Best violations: 1 | 5000 tried | 42.0 traj/s
+----------------------------------------------------------------------
+NO SOLUTION FOUND
+Time: 119.03s | Tried: 5000 | Best: 1 viols | Rate: 42.0/s
+
+Violation distribution:
+   1 violations:     2 ( 0.04%) 
+   2 violations:    66 ( 1.32%) #
+   3 violations:   305 ( 6.10%) ###
+   4 violations:   640 (12.80%) ######
+   5 violations:   942 (18.84%) #########
+   6 violations:  1050 (21.00%) ##########
+   7 violations:   863 (17.26%) #########
+   8 violations:   545 (10.90%) #####
+   9 violations:   333 ( 6.66%) ###
+  10 violations:   134 ( 2.68%) #
+  11 violations:    59 ( 1.18%) #
+  12 violations:    34 ( 0.68%) 
+  13 violations:    14 ( 0.28%) 
+  14 violations:     7 ( 0.14%) 
+  15 violations:     4 ( 0.08%) 
+  16 violations:     2 ( 0.04%) 

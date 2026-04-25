@@ -1,0 +1,39 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 0 | Packed points: 0 | Max len: 0 | Triple-equiv: 0 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=0.000, min=0.000, max=0.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+============================================================
+N3L AutoResearch — Metal GPU (autoresearch_n3l)
+============================================================
+n=2, target=4 | α=10.000, β=1.0, γ=4.500
+Max: 1 traj, T=0.010s (effective 0.010s), dt=0.0100, steps=1
+Batch size: 1 | Seed: 1
+Integrator: euler
+-----------------------------------------------------------LiLines: 0 | Packed points: 0 | max line len: 0 | triple-equivalent terms: 0
+Collinearity normalization: mean-incidence
+State dim: 4
+-----------------------------------------------------------WaWarming up Metal GPU (compiling kernel).
+ 
+  ✓ Metal warmup OK
+------------------------------------------------------------
+[Batch 1/1] Launching 1 trajectories on GPU...
+  SOLUTION! batch=1, traj=1, time=0.18s
+  Best violations: 0 | 1 tried | 4.2 traj/s
+------------------------------------------------------------
+SUCCESS
+Time: 0.24s | Tried: 1/1 (100.0%) | Rate: 4.2/s
+
+Violation distribution:
+   0 violations:     1 (100.00%) ########################################
+
+Solution:
+  ● ● 
+  ● ● 
+  Saved: solutions/2/sol_autoresearch_n3l_20260327_102018_traj1.txt
+
+Reproduce exact solution:
+julia --project=. autoresearch_n3l.jl 2 --R 1 --T 0.01 --dt 0.01 --integrator euler --coeff-mode normalized --col-normalization mean-incidence --alpha 10.0 --gamma 4.5 --seed 1 --batch-size 1 --max-batches 1 --outdir solutions

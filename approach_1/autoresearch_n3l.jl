@@ -64,6 +64,8 @@ Base.@kwdef struct Config
     init_shape_scale::Float32 = 2.0f0
     init_shape_floor::Float32 = 0.5f0
     init_shape_scale_jitter::Float32 = 0.0f0
+    gamma_ramp_power::Float32 = 0.0f0
+    gamma_late_boost::Float32 = 0.0f0
 end
 
 @inline function legacy_coefficients(n::Int)
@@ -222,6 +224,14 @@ function parse_cli_args(args)
             default = 0.5
         "--init-shape-scale-jitter"
             help = "Uniform per-trajectory jitter added to init-shape-scale"
+            arg_type = Float64
+            default = 0.0
+        "--gamma-ramp-power"
+            help = "Power for gamma ramp schedule: γ_step = γ·step_frac^power (0 = no ramp)"
+            arg_type = Float64
+            default = 0.0
+        "--gamma-late-boost"
+            help = "Late-stage gamma boost: multiply γ by (1 + boost) in final 30% of steps (0 = no boost)"
             arg_type = Float64
             default = 0.0
         "--outdir"
@@ -388,11 +398,12 @@ end
     dt::Float32,
     nsteps::Int32,
     N::Int32,            # state dimension (n^2)
-    L::Int32             # number of lines
+    L::Int32,            # number of lines
+    gamma_ramp_power::Float32,
+    gamma_late_boost::Float32,
 )
     traj = @index(Global, Linear)
 
-    # Temporary arrays in private memory.
     k1 = @private Float32 (MAX_STATE_DIM,)
     k2 = @private Float32 (MAX_STATE_DIM,)
     k3 = @private Float32 (MAX_STATE_DIM,)
@@ -402,13 +413,18 @@ end
     for step in Int32(1):nsteps
         step_frac = nsteps <= Int32(1) ? 1.0f0 : Float32(step - Int32(1)) / Float32(nsteps - Int32(1))
         α_step = α * (alpha_ramp_start + (1.0f0 - alpha_ramp_start) * step_frac)
+        # Gamma ramp: when power > 0, γ starts near 0 and ramps up with step_frac^power
+        γ_base = gamma_ramp_power > 0.0f0 ? γ * step_frac ^ gamma_ramp_power : γ
+        # Late-stage boost: in final 30% of steps, linearly ramp γ up by boost factor
+        γ_step = gamma_late_boost > 0.0f0 && step_frac > 0.7f0 ?
+                 γ_base * (1.0f0 + gamma_late_boost * (step_frac - 0.7f0) / 0.3f0) : γ_base
 
         # ---- k1 = f(x) ----
         sum_x = 0.0f0
         for i in Int32(1):N
             xi = state[i, traj]
             sum_x += xi
-            @inbounds k1[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            @inbounds k1[i] = β - γ_step * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
         card_shift = 0.0f0
         if cardinality_weight != 0.0f0
@@ -461,7 +477,7 @@ end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
-            @inbounds k2[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            @inbounds k2[i] = β - γ_step * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
         if cardinality_weight != 0.0f0
             card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
@@ -512,7 +528,7 @@ end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
-            @inbounds k3[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            @inbounds k3[i] = β - γ_step * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
         if cardinality_weight != 0.0f0
             card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
@@ -563,7 +579,7 @@ end
 
         for i in Int32(1):N
             xi = @inbounds xtmp[i]
-            @inbounds k4[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            @inbounds k4[i] = β - γ_step * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
         if cardinality_weight != 0.0f0
             card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
@@ -629,6 +645,8 @@ end
     nsteps::Int32,
     N::Int32,
     L::Int32,
+    gamma_ramp_power::Float32,
+    gamma_late_boost::Float32,
 )
     traj = @index(Global, Linear)
 
@@ -637,12 +655,15 @@ end
     for step in Int32(1):nsteps
         step_frac = nsteps <= Int32(1) ? 1.0f0 : Float32(step - Int32(1)) / Float32(nsteps - Int32(1))
         α_step = α * (alpha_ramp_start + (1.0f0 - alpha_ramp_start) * step_frac)
+        γ_base = gamma_ramp_power > 0.0f0 ? γ * step_frac ^ gamma_ramp_power : γ
+        γ_step = gamma_late_boost > 0.0f0 && step_frac > 0.7f0 ?
+                 γ_base * (1.0f0 + gamma_late_boost * (step_frac - 0.7f0) / 0.3f0) : γ_base
 
         sum_x = 0.0f0
         for i in Int32(1):N
             xi = state[i, traj]
             sum_x += xi
-            @inbounds dx[i] = β - γ * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
+            @inbounds dx[i] = β - γ_step * xi * (2.0f0 - 6.0f0 * xi + 4.0f0 * xi * xi)
         end
         if cardinality_weight != 0.0f0
             card_shift = cardinality_weight * ((sum_x - target_mass) / target_mass)
@@ -825,7 +846,7 @@ function solve_metal(
         warmup_state = MtlArray(rand(Float32, N, 2))
         kern(warmup_state, d_line_offsets, d_line_points, d_point_col_scale,
              cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.cardinality_weight, target_mass,
-             cfg.β, cfg.γ, cfg.dt, Int32(1), N, L;
+             cfg.β, cfg.γ, cfg.dt, Int32(1), N, L, cfg.gamma_ramp_power, cfg.gamma_late_boost;
              ndrange=2)
         KernelAbstractions.synchronize(backend)
         verbose && println("\n  ✓ Metal warmup OK")
@@ -872,7 +893,7 @@ function solve_metal(
 
         kern(d_state, d_line_offsets, d_line_points, d_point_col_scale,
              cfg.α, cfg.alpha_ramp_start, cfg.mean_line_weight, cfg.cardinality_weight, target_mass,
-             cfg.β, cfg.γ, cfg.dt, nsteps, N, L;
+             cfg.β, cfg.γ, cfg.dt, nsteps, N, L, cfg.gamma_ramp_power, cfg.gamma_late_boost;
              ndrange=this_batch)
         KernelAbstractions.synchronize(backend)
 
@@ -1052,6 +1073,8 @@ function main()
     init_shape_scale = Float32(args["init-shape-scale"])
     init_shape_floor = Float32(args["init-shape-floor"])
     init_shape_scale_jitter = Float32(args["init-shape-scale-jitter"])
+    gamma_ramp_power = Float32(args["gamma-ramp-power"])
+    gamma_late_boost = Float32(args["gamma-late-boost"])
 
     if n < 2
         println("ERROR: n must be >= 2")
@@ -1198,6 +1221,8 @@ function main()
         init_shape_scale=init_shape_scale,
         init_shape_floor=init_shape_floor,
         init_shape_scale_jitter=init_shape_scale_jitter,
+        gamma_ramp_power=gamma_ramp_power,
+        gamma_late_boost=gamma_late_boost,
     )
 
     success, grid, elapsed, stats, used_seed = solve_metal(
@@ -1219,7 +1244,7 @@ function main()
     if success
         println()
         println("Reproduce exact solution:")
-        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --init-shape-scale $(cfg.init_shape_scale) --init-shape-floor $(cfg.init_shape_floor) --init-shape-scale-jitter $(cfg.init_shape_scale_jitter) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
+        println("julia --project=. $(PROGRAM_FILE) $(n) --R $(R) --T $(T) --dt $(dt) --integrator $(integrator) --coeff-mode $(mode_l) --col-normalization $(col_norm_mode_l) --col-normalization-power $(col_norm_power) --alpha $(cfg.α) --gamma $(cfg.γ) --alpha-ramp-start $(cfg.alpha_ramp_start) --mean-line-weight $(cfg.mean_line_weight) --cardinality-weight $(cfg.cardinality_weight) --init-shape-scale $(cfg.init_shape_scale) --init-shape-floor $(cfg.init_shape_floor) --init-shape-scale-jitter $(cfg.init_shape_scale_jitter) --gamma-ramp-power $(cfg.gamma_ramp_power) --gamma-late-boost $(cfg.gamma_late_boost) --seed $(used_seed) --batch-size $(batch_size) --max-batches $(max_batches) --batch-offset $(batch_offset) --outdir $(outdir)")
     end
 
     return success ? 0 : 1

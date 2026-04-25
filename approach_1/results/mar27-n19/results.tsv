@@ -1,0 +1,177 @@
+commit	n	best_viols	found	traj_rate	status	description
+79b732a	19	15	false	3.7	discard	T=30 alpha=8 gamma=4 old best-seed; aborted after poor batch1
+79b732a	19	4	false	10.6	discard	T=10 alpha=7 gamma=4 old best-seed; interrupted after batch3 tied best=4
+79b732a	19	8	false	7.1	discard	T=15 alpha=8 gamma=4 old best-seed; aborted after poor batch1
+c480006	19	4	false	11.0	discard	mixed init modes with alpha=8 old best-seed; full run plateaued at 4
+b58847d	19	4	false	11.0	discard	alpha=8 gamma=4 seed 189620654547682065 one-batch screen
+b58847d	19	4	false	11.0	discard	alpha=8 gamma=4 seed 15703363590370935097 one-batch screen
+b58847d	19	4	false	11.0	discard	alpha=8 gamma=4 seed 6467554092396073161 one-batch screen
+b58847d	19	4	false	11.0	discard	alpha=7 gamma=4 old best-seed full run plateaued at 4
+b58847d	19	24	false	11.0	discard	alpha=8 gamma=4.5 old best-seed one-batch screen
+86eb9e9	19	35	false	11.2	discard	relaxed substep clamp alpha=8 old best-seed one-batch screen
+6a89b68	19	4	false	5.4	discard	batch-size 512 with 16 batches old best-seed; interrupted after 1024 trajectories
+aab9cbf	19	50	false	10.8	discard	mean line-violation signal alpha=8 gamma=4 old best-seed one-batch screen
+b9f8fe4	19	33	false	35.6	discard	euler integrator alpha=8 gamma=4 T=10 old best-seed one-batch screen
+c11aea1	19	20	false	10.6	discard	rk4 mean-line-weight=0.05 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+4622577	19	5	false	10.5	discard	rk4 alpha-ramp-start=0.25 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+4622577	19	4	false	2.7	discard	rk4 baseline alpha=8 gamma=4 T=10 old best-seed with batch-size 256 over 4 batches
+4622577	19	4	false	2.7	discard	rk4 baseline alpha=8 gamma=4 T=10 old best-seed with batch-size 256 over 8 batches
+48a5bd4	19	20	false	10.5	discard	rk4 cardinality-weight=1.0 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+48a5bd4	19	9	false	10.5	discard	rk4 cardinality-weight=0.1 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+48a5bd4	19	4	false	10.5	discard	rk4 cardinality-weight=0.01 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+9c8d1f7	19	2	false	10.6	discard	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+9c8d1f7	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 old best-seed full 5000-traj run
+9c8d1f7	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 seed 189620654547682065 one-batch screen
+9c8d1f7	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 seed 15703363590370935097 one-batch screen
+9c8d1f7	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 seed 6467554092396073161 one-batch screen
+9c8d1f7	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 seed 189620654547682065 full 5000-traj run
+f1742cd	19	2	false	10.8	discard	rk4 col-normalization-power=0.4 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+f1742cd	19	2	false	10.8	discard	rk4 col-normalization-power=0.6 alpha=8 gamma=4 T=10 old best-seed one-batch screen
+f1742cd	19	2	false	10.6	discard	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 old best-seed fresh batches 6-10 via batch-offset
+f1742cd	19	8	false	7.2	discard	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=15 old best-seed one-batch screen
+f1742cd	19	1	false	10.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 old best-seed one-batch screen
+f1742cd	19	2	false	10.7	discard	rk4 col-normalization-power=0.5 alpha=8.5 gamma=4 T=10 old best-seed one-batch screen
+f1742cd	19	1	false	10.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 old best-seed full 5000-traj run
+f1742cd	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 18410982945914907957 one-batch screen
+f1742cd	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 4222016083205448713 one-batch screen
+f1742cd	19	2	false	10.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 1005982433681718566 one-batch screen
+f1742cd	19	2	false	10.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 7082469979483937843 one-batch screen
+f1742cd	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 5544846539553472884 one-batch screen
+f1742cd	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 seed 13302649676619599651 one-batch screen
+f1742cd	19	2	false	10.6	discard	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=10 seed 1160760365581956370 one-batch screen
+f1742cd	19	1	false	11.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 old best-seed one-batch screen
+f1742cd	19	1	false	11.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 old best-seed full 5000-traj run
+f1742cd	19	2	false	8.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 dt=0.004 old best-seed one-batch screen
+f1742cd	19	2	false	9.4	discard	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 dt=0.004 old best-seed one-batch screen
+f1742cd	19	3	false	11.8	discard	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 seed 8399023598894862242 one-batch screen
+f1742cd	19	9	false	11.8	discard	rk4 col-normalization-power=0.5 alpha=7.5 gamma=3.5 T=9 old best-seed one-batch screen
+f1742cd	19	2	false	11.8	discard	rk4 col-normalization-power=0.5 alpha=7.75 gamma=4 T=9 old best-seed one-batch screen
+f1742cd	19	1	false	11.1	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9.5 old best-seed one-batch screen
+f1742cd	19	2	false	11.7	discard	rk4 col-normalization-power=0.5 alpha=8 gamma=4 T=9 old best-seed one-batch screen
+4039e87	19	16	false	10.6	discard	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-floor=0.1 old best-seed one-batch screen
+4039e87	19	1	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed one-batch screen
+4039e87	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed full 5000-traj run
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 189620654547682065 one-batch screen
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 15703363590370935097 one-batch screen
+4039e87	19	2	false	10.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6467554092396073161 one-batch screen
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 18410982945914907957 one-batch screen
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1005982433681718566 one-batch screen
+4039e87	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed fresh batches 6-10 via batch-offset
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=4.0 init-shape-floor=0.5 old best-seed one-batch screen
+4039e87	19	1	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.5 init-shape-floor=0.5 old best-seed one-batch screen
+4039e87	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.5 init-shape-floor=0.5 old best-seed full 5000-traj run
+4039e87	19	1	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.25 init-shape-floor=0.5 old best-seed one-batch screen
+4039e87	19	2	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed fresh batches 11-15 via batch-offset
+4039e87	19	2	false	10.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 4222016083205448713 one-batch screen
+4039e87	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7082469979483937843 one-batch screen
+4039e87	19	1	false	11.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed full 5000-traj run
+58725d9	19	1	false	10.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.25 jitter=0.25 init-shape-floor=0.5 old best-seed one-batch screen
+58725d9	19	1	false	10.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.25 jitter=0.25 init-shape-floor=0.5 old best-seed full 5000-traj run
+58725d9	19	2	false	10.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 5341041842614252050 one-batch screen
+58725d9	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1447318443061510549 one-batch screen
+58725d9	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1447318443061510549 full 5000-traj run
+58725d9	19	1	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1447318443061510549 fresh batches 6-10 via batch-offset
+58725d9	19	2	false	10.3	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1447318443061510549 fresh batches 11-15 via batch-offset
+58725d9	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 17487974954486442069 one-batch screen
+58725d9	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6745274135858028332 one-batch screen
+4039e87	19	1	false	11.8	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=9 init-shape-scale=3.0 init-shape-floor=0.5 old best-seed one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 8022449878897087041 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6960404733119617812 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 9186898326465759447 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7977621105022098528 one-batch screen
+58725d9	19	1	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6755080285952159774 one-batch screen
+58725d9	19	1	false	10.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6755080285952159774 full 5000-traj run
+58725d9	19	1	false	10.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6755080285952159774 fresh batches 6-10 via batch-offset
+58725d9	19	1	false	10.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 6755080285952159774 fresh batches 11-15 via batch-offset
+58725d9	19	2	false	10.6	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7831462606403750394 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 1954195543451839085 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 8090302657469626592 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 8531621396734485066 one-batch screen
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 3939129729963269651 one-batch screen
+58725d9	19	1	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7629392495954945915 one-batch screen
+58725d9	19	1	false	10.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7629392495954945915 full 5000-traj run
+58725d9	19	1	false	10.5	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7629392495954945915 fresh batches 6-10 via batch-offset
+58725d9	19	1	false	10.4	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 7629392495954945915 fresh batches 11-15 via batch-offset
+58725d9	19	2	false	10.7	keep	rk4 col-normalization-power=0.5 alpha=7.5 gamma=4 T=10 init-shape-scale=3.0 init-shape-floor=0.5 seed 5357132899167160105 one-batch screen
+4829173045618293746	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:05:00
+5930284156729304857	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:08:00
+7140395267830415968	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:10:00
+8251406378941526079	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:13:00
+9362517480152637180	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:15:00
+1473628590263748153	19	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	1	0	2	2026-03-28T08:18:00
+19	3185492067318520492	1024	1	1	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	3185492067318520492	5000	1	1	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	promoted
+19	3185492067318520492	5000	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5	offset-promoted
+19	3185492067318520492	5000	1	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	10	offset-promoted
+19	7293850162748395016	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	5840291637582104637	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	4018257396410285738	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	9174638295016374820	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	2850364917283045961	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch5-screen
+19	6048291736502849172	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	7159302847613950283	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	8260413958724061394	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	9371524069835172405	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	9371524069835172405	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	promoted
+19	9371524069835172405	5000	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5	offset-promoted
+19	9371524069835172405	5000	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	10	offset-promoted
+19	1582635170946283516	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	2693746281057394627	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	0	batch6-screen
+19	4720518392640501729	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	5831629403751612840	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6942740514862723951	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8053851625973835062	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9164962737084946173	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9164962737084946173	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promoted
+19	9164962737084946173	5000	1	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promoted
+19	9164962737084946173	5000	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promoted
+19	1276073848196057284	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	3847192058362740195	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	4958303169473851206	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6069414280584962317	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6069414280584962317	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promote
+19	6069414280584962317	1024	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	7180525391696073428	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8291636502807184539	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8291636502807184539	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promote
+19	8291636502807184539	1024	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	9402747613918295640	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	1629483057162849307	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	1629483057162849307	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promote
+19	1629483057162849307	1024	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	1629483057162849307	1024	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	2730594168273950418	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	3841605279384061529	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	4952716390495172640	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6063827501606283751	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6063827501606283751	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promote
+19	6063827501606283751	1024	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	6063827501606283751	1024	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	offset-stop
+19	7174938612717394862	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8392740516284930527	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9403851627395041638	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	5162738495061728394	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6273849506172839405	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	7384950617283940516	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	7384950617283940516	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	7384950617283940516	5000	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	7384950617283940516	5000	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	8495061728394051627	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8495061728394051627	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	8495061728394051627	5000	1	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	8495061728394051627	5000	2	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5120	promoted
+19	9506172839405162738	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	6172839405162738495	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	7283940516273849506	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	8394051627384950617	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9405162738495061728	1024	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9405162738495061728	5000	1	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	promoted
+19	9405162738495061728	5000	2	5	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	offset
+19	9405162738495061728	5000	1	10	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	5000	offset
+19	5162738495061728394	1024	2	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	screen
+19	9405162738495061728	1024	4	0	rk4	0.5	7.5	4.0	15.0	3.0	0.5	1.0	0.0	0.0	1024	mutation-T15
+19	9405162738495061728	1024	8	0	rk4	0.5	12.0	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	mutation-alpha12
+19	9405162738495061728	1024	4	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	0.3	0.0	0.0	1024	mutation-ramp0.3
+19	9405162738495061728	1024	16	0	rk4	0.5	7.5	2.5	10.0	3.0	0.5	1.0	0.0	0.0	1024	mutation-gamma2.5
+19	9405162738495061728	1024	11	0	rk4	0.5	7.5	4.0	10.0	3.0	0.5	1.0	0.0	0.0	1024	mutation-dt0.002
+19	9405162738495061728	1024	10	0	rk4	0.5	7.5	3.5	10.0	3.0	0.5	0.5	0.0	0.0	1024	mutation-gamma3.5-ramp0.5

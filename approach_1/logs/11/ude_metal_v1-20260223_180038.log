@@ -1,0 +1,6 @@
+[UDE-Metal neural] model=models/ude_v1_schedule.jld2
+  chunks=300, chunk_steps=20, total_steps=6000
+  α range: [7.255, 7.862]
+  γ range: [2.971, 3.874]
+  δ(β) range: [0.941, 1.033]
+[neural batch 1/5] tried=1024 best=3 rate=31.9 traj/s

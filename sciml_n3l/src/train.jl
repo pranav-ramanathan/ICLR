@@ -37,13 +37,20 @@ Unsupervised energy loss (Eq. 7): L = (1/B) Σ_b E(x^(b)(T); α, β, γ).
 `triples_or_idx` should be the AD-friendly index-tuple form `(is, js, ks)`
 when called inside Zygote — see `triples_to_idx`.
 """
-function energy_loss(p, rhs!, x0_batch::AbstractVector, T::Real, triples_or_idx)
+function energy_loss(p, rhs!, x0_batch::AbstractVector, T::Real, triples_or_idx;
+                     wrap_sigmoid::Bool=false)
     α = _get_p_field(p, :α, 1)
     β = _get_p_field(p, :β, 2)
     γ = _get_p_field(p, :γ, 3)
     s = zero(Float64)
     for x0 in x0_batch
-        xT = predict(rhs!, x0, (0.0, T), p; saveat=T)[:, end]
+        if wrap_sigmoid
+            z0 = to_z(x0)
+            zT = predict(rhs!, z0, (0.0, T), p; saveat=T)[:, end]
+            xT = from_z(zT)
+        else
+            xT = predict(rhs!, x0, (0.0, T), p; saveat=T)[:, end]
+        end
         s += energy(xT, triples_or_idx, α, β, γ)
     end
     return s / length(x0_batch)
@@ -66,9 +73,10 @@ end
 """
     total_loss(p, rhs!, batch, T, triples; λ_teacher=0.0) -> Real
 """
-function total_loss(p, rhs!, batch, T, triples; λ_teacher::Real=0.0)
+function total_loss(p, rhs!, batch, T, triples; λ_teacher::Real=0.0,
+                    wrap_sigmoid::Bool=false)
     x0_batch = batch.x0
-    L_e = energy_loss(p, rhs!, x0_batch, T, triples)
+    L_e = energy_loss(p, rhs!, x0_batch, T, triples; wrap_sigmoid=wrap_sigmoid)
     if λ_teacher > 0 && haskey(batch, :y) && batch.y !== nothing
         return L_e + λ_teacher * teacher_loss(p, rhs!, x0_batch, batch.y, T)
     end
@@ -88,14 +96,16 @@ function train!(p0, rhs!, sample_batch_fn, T::Real, triples::Vector{NTuple{3,Int
                 adam_iters::Int=2000, lbfgs_iters::Int=500, lr::Real=0.01,
                 λ_teacher::Real=0.0, verbose::Bool=true, log_every::Int=50,
                 rng::AbstractRNG=Random.default_rng(),
-                optimizer=nothing)
+                optimizer=nothing,
+                wrap_sigmoid::Bool=false)
     losses = Float64[]
     iter = Ref(0)
 
     # Resample batch every call so we get fresh init conditions during training.
     function loss_fn(p, _)
         batch = sample_batch_fn(rng)
-        L = total_loss(p, rhs!, batch, T, triples; λ_teacher=λ_teacher)
+        L = total_loss(p, rhs!, batch, T, triples;
+                       λ_teacher=λ_teacher, wrap_sigmoid=wrap_sigmoid)
         return L
     end
 

@@ -1,0 +1,60 @@
+Checking Metal GPU...
+  Device: Metal.MTL.MTLDeviceInstance (object of type AGXG14CDevice)
+Precomputing lines...
+  Lines: 0 | Packed points: 0 | Max len: 0 | Triple-equiv: 0 | 0.000s
+  Collinearity normalization: mean-incidence | incidence mean=0.000, min=0.000, max=0.000
+Coefficient selection:
+  mode=normalized | base α=10.000, γ=4.500
+  normalized mode active with col-normalization=mean-incidence
+======================================================================
+N3L Gradient Flow — Metal GPU (Line-Based RK4 Kernel v4)
+  z-logit state + sigmoid(x) + optional smooth density target
+======================================================================
+n=2, target=4 | α=10.000, β=1.000, γ=4.500, δ=0.000
+Max: 5000 traj, T=10.000s (effective 10.000s), dt=0.0050, steps=2000
+Batch size: 1024 | Seed: 12821486211927373190
+----------------------------------------------------------------------
+Lines: 0 | Packed points: 0 | max line len: 0 | triple-equivalent terms: 0
+Collinearity normalization: mean-incidence
+State dim: 4
+----------------------------------------------------------------------
+Warming up Metal GPU (compiling kernel)...
+  ✓ Metal warmup OK
+----------------------------------------------------------------------
+[Batch 1/5] Launching 1024 trajectories on GPU...
+UndefVarError: `f0` not defined
+Stacktrace:
+  [1] logit
+    @ ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:559 [inlined]
+  [2] generate_initial_conditions_z(n::Int64, R::Int64, seed::UInt64)
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:578
+  [3] solve_metal(cfg::Config, line_offsets_cpu::Vector{Int32}, line_points_cpu::Vector{Int32}, point_col_scale_cpu::Vector{Float32}, seed::UInt64, outdir::String; verbose::Bool, batch_size::Int64, max_batches::Int64, col_normalization::String)
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:702
+  [4] main()
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:966
+  [5] #14
+    @ ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:990 [inlined]
+  [6] (::var"#3#6"{var"#14#15"})()
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/logging_utils.jl:34
+  [7] (::Base.RedirectStdStream)(thunk::var"#3#6"{var"#14#15"}, stream::Base.Process)
+    @ Base ./stream.jl:1429
+  [8] #2
+    @ ~/Developer/Work/Research/ICLR/approach_1/logging_utils.jl:32 [inlined]
+  [9] (::Base.RedirectStdStream)(thunk::var"#2#5"{Base.Process, var"#14#15"}, stream::Base.Process)
+    @ Base ./stream.jl:1429
+ [10] (::var"#1#4"{var"#14#15"})(io::Base.Process)
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/logging_utils.jl:31
+ [11] open(f::var"#1#4"{var"#14#15"}, cmds::Base.CmdRedirect, args::String; kwargs::@Kwargs{})
+    @ Base ./process.jl:427
+ [12] open
+    @ ./process.jl:414 [inlined]
+ [13] run_with_terminal_log(f::var"#14#15", runner_name::String, args::Vector{String})
+    @ Main ~/Developer/Work/Research/ICLR/approach_1/logging_utils.jl:30
+ [14] top-level scope
+    @ ~/Developer/Work/Research/ICLR/approach_1/metal_v4.jl:989
+ [15] include(mod::Module, _path::String)
+    @ Base ./Base.jl:495
+ [16] exec_options(opts::Base.JLOptions)
+    @ Base ./client.jl:323
+ [17] _start()
+    @ Base ./client.jl:557

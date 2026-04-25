@@ -1,0 +1,4 @@
+unrecognized option --N-MIN
+usage: train_ude.jl [--epochs EPOCHS] [--hidden HIDDEN]
+                    [--chunks CHUNKS] [--lr LR] [--seed SEED]
+                    [--n-min N-MIN] [--n-max N-MAX] [--out OUT] [-q]

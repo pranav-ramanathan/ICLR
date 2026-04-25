@@ -1,0 +1,21 @@
+invalid argument:  (conversion to type UInt64 failed; you may need to overload
+                  ArgParse.parse_item; the error was: ArgumentError("input string is empty or only contains whitespace"))
+usage: autoresearch_n3l.jl [--R R] [--T T] [--dt DT]
+                        [--integrator INTEGRATOR] [--alpha ALPHA]
+                        [--gamma GAMMA]
+                        [--mean-line-weight MEAN-LINE-WEIGHT]
+                        [--alpha-ramp-start ALPHA-RAMP-START]
+                        [--cardinality-weight CARDINALITY-WEIGHT]
+                        [--coeff-mode COEFF-MODE]
+                        [--col-normalization COL-NORMALIZATION]
+                        [--col-normalization-power COL-NORMALIZATION-POWER]
+                        [--seed SEED]
+                        [--init-shape-scale INIT-SHAPE-SCALE]
+                        [--init-shape-floor INIT-SHAPE-FLOOR]
+                        [--init-shape-scale-jitter INIT-SHAPE-SCALE-JITTER]
+                        [--gamma-ramp-power GAMMA-RAMP-POWER]
+                        [--gamma-late-boost GAMMA-LATE-BOOST]
+                        [--outdir OUTDIR] [-q]
+                        [--batch-size BATCH-SIZE]
+                        [--max-batches MAX-BATCHES]
+                        [--batch-offset BATCH-OFFSET] n

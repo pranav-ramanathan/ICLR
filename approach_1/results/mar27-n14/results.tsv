@@ -1,0 +1,4 @@
+commit	n	best_viols	found	traj_rate	status	description
+79b732a	14	1	false	37.8	keep	baseline carry-forward
+79b732a	14	1	false	37.8	discard	density coeff-mode alpha=15.998 gamma=4.5
+79b732a	14	0	true	37.7	keep	seeded replay of prior metal_v3 solution seed
